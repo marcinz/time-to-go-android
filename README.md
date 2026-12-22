@@ -8,6 +8,15 @@ I built Time to Go with GPT-6.3 Astra because I needed it. I had an appointment 
 
 The obvious solution was to set an alarm. Anyway, I now maintain an Android app.
 
+I’m sharing the source in case your calendar also thinks a polite little notification is enough. Test it on your phone before relying on it. Keep a backup alarm for anything you really can’t miss.
+
+<p>
+  <img src="docs/schedule.png" width="270" alt="The schedule shows a noon departure for a 12:30 guitar class.">
+  <img src="docs/departure.png" width="270" alt="Set a 30-minute alarm for one date or the entire series, or skip this date.">
+</p>
+
+*Screenshots use fictional events on an Android emulator.*
+
 ## Set up
 
 1. Open **Settings** in Time to Go. Allow notifications and **Alarms & reminders**. Check **Full-screen alarms** and **Alarm volume**. A quiet mode or a muted alarm volume can silence playback.
@@ -61,15 +70,23 @@ Rules, preferences and selected identifiers are in local storage excluded from b
 
 ## Build and test
 
-Use JDK 17 or 21, the Android SDK with platform 36 and Build Tools 36.0.0, and the checked-in Gradle wrapper. Set `ANDROID_HOME` or use an ignored `local.properties`.
+Use JDK 17 or 21, Android SDK Platform 37.0, Build Tools 36.0.0 and the checked-in Gradle wrapper. Set `ANDROID_HOME` or use an ignored `local.properties`. The app targets Android 17 and runs on Android 10 and up.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug assembleDebugAndroidTest assembleRelease
+./gradlew testDebugUnitTest testReleaseUnitTest lintDebug lintRelease
+./gradlew assembleDebug assembleDebugAndroidTest assembleRelease
+tools/check-kotlin.sh
 ```
+
+[detekt](https://detekt.dev/) checks the app and test sources without compiling Android. The script downloads a pinned CLI from Maven Central, verifies its SHA-256 checksum before each run and caches it locally. It needs Bash, Java, curl and either `sha256sum` or `shasum`. The [configuration](detekt.yml) keeps the default checks and allows the standard capitalized names for Compose functions.
 
 The debug app uses a separate package. The release variant is optimized and unsigned until signed locally. Keep signing keys and passwords outside the repository. Verify with `apksigner verify --verbose --print-certs` and review `apkanalyzer manifest permissions` before installation.
 
 Use only a disposable emulator for the instrumented suite. It creates a temporary local calendar with fictional events using test-only shell privileges and exercises real notifications and alarm playback. See [verification notes](docs/verification.md).
+
+## Reporting problems
+
+Include your Android version, what you expected, what happened and whether the app showed an access warning. Use a made-up event to reproduce a problem. Please keep calendar data, email addresses, device identifiers and signing keys out of public issues and screenshots.
 
 ## License
 

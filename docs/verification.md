@@ -1,8 +1,19 @@
-# Verification of 0.1.1
+# Verification
+
+## Development build after 0.1.1
+
+The following checks ran on December 21, 2026 (Pacific time). The app targets API 37. The changes were tested on emulators. The signed 0.1.1 build and the physical device results below are separate.
+
+- All 23 JVM tests passed for both debug and release. New cases cover the grace period for zero-minute alarms, edits to preparation timing and competing phone choices with conflicting tags.
+- All 10 Android tests passed on Android 16 and Android 17, once with full-screen alarm access allowed and once with it denied on each emulator. These tests exercise the same notification actions a connected watch sends. They also check that a public event or an overlong malformed tag cannot trigger an alarm through its description.
+- Android lint found no issues in either variant. The standalone detekt check covered production and test Kotlin. The debug app, test APK and optimized unsigned release built successfully.
+- The release manifest contains no internet, location, contacts or calendar-write permission.
+
+## Verification of 0.1.1
 
 Private release, version code 2. Tests completed December 21, 2026, Pacific time. Fixtures in this repository are fictional.
 
-## What ran
+### What ran
 
 - **Local tests.** 20 JVM tests passed. Coverage includes phone overrides, accepted invitations, tag validation, overlapping rules, skips, unmatched replacements, linked moves, late changes, daylight saving time, simultaneous appointments, preparation reminders, snooze tokens and stale actions.
 - **Android tests.** Eight instrumented tests passed on an Android 16 emulator. They use the Android Calendar Provider, alarm manager, notification actions, permission list, and on-device stores. A simulated calendar sync moved one instance, canceled it, and left its siblings in place. Canceling a preparation notification left the original departure armed. A subsequent move replaced the alarm and reminder. A cancellation removed both.
@@ -15,7 +26,7 @@ Private release, version code 2. Tests completed December 21, 2026, Pacific time
 - **Privacy.** The release APK passed signature and zip alignment verification. It is non-debuggable. The manifest has no internet, location, contacts or calendar-write permission. No production event logging or analytics was added. The local test suite validates the generic boot records.
 - **Build.** Gradle produced debug and optimized release variants. Android lint reported zero errors and five update notices for pinned tools or libraries.
 
-## Locked release trials
+### Locked release trials
 
 These four consecutive trials used the 15-second test alarm in the signed 0.1.1 release on Android 16. The offset is the first audio focus request minus Android's registered wall-clock target, measured on the same emulator. Each trial also showed active alarm playback, an actionable lock screen, one start, silence after Stop and restoration of the next calendar alarm. The threshold was 0–10 seconds. These measurements do not predict audible latency on a physical phone.
 
@@ -31,7 +42,8 @@ These four consecutive trials used the 15-second test alarm in the signed 0.1.1 
 Use a disposable Android 13+ emulator without personal accounts or other imminent alarms. Close any UI inspection session first. Android allows one test automation connection at a time. The release build does not contain the test runner or its calendar-writing privileges.
 
 ```sh
-./gradlew testDebugUnitTest lintDebug lintRelease
+tools/check-kotlin.sh
+./gradlew testDebugUnitTest testReleaseUnitTest lintDebug lintRelease
 tools/verify-emulator.sh emulator-5554
 ```
 

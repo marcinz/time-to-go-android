@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Marcin Zalewski
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Jetpack Compose uses UpperCamelCase for functions that emit UI.
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable

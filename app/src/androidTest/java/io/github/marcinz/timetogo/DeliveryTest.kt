@@ -10,14 +10,26 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.marcinz.timetogo.alarm.*
-import io.github.marcinz.timetogo.core.*
-import io.github.marcinz.timetogo.data.*
-import org.junit.*
-import org.junit.Assert.*
-import org.junit.runner.RunWith
+import io.github.marcinz.timetogo.alarm.Access
+import io.github.marcinz.timetogo.alarm.Alerts
+import io.github.marcinz.timetogo.alarm.Controller
+import io.github.marcinz.timetogo.alarm.RingService
+import io.github.marcinz.timetogo.core.MINUTE
+import io.github.marcinz.timetogo.core.Phase
+import io.github.marcinz.timetogo.data.LocalStore
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Assume
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
 
 /**
  * Use only on an isolated emulator. These checks operate real AlarmManager notifications,

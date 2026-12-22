@@ -5,10 +5,15 @@ package io.github.marcinz.timetogo.data
 
 import android.content.Context
 import android.util.AtomicFile
-import io.github.marcinz.timetogo.core.*
+import io.github.marcinz.timetogo.core.ChoiceHint
+import io.github.marcinz.timetogo.core.Field
+import io.github.marcinz.timetogo.core.Phase
+import io.github.marcinz.timetogo.core.Preferences
+import io.github.marcinz.timetogo.core.Rule
+import io.github.marcinz.timetogo.core.Ticket
+import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 
 data class BootState(
     val tickets: List<Ticket> = emptyList(),
@@ -27,12 +32,13 @@ private fun AtomicFile.read(): JSONObject? =
 
 private fun AtomicFile.write(value: JSONObject) {
     val out = startWrite()
+    var committed = false
     try {
         out.write(value.toString().toByteArray())
         finishWrite(out)
-    } catch (e: Exception) {
-        failWrite(out)
-        throw e
+        committed = true
+    } finally {
+        if (!committed) failWrite(out)
     }
 }
 

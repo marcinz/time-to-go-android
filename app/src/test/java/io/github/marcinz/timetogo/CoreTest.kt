@@ -3,10 +3,27 @@
 
 package io.github.marcinz.timetogo
 
-import io.github.marcinz.timetogo.core.*
-import org.junit.Assert.*
-import org.junit.Test
+import io.github.marcinz.timetogo.core.DAY
+import io.github.marcinz.timetogo.core.Field
+import io.github.marcinz.timetogo.core.MINUTE
+import io.github.marcinz.timetogo.core.Occurrence
+import io.github.marcinz.timetogo.core.Origin
+import io.github.marcinz.timetogo.core.Phase
+import io.github.marcinz.timetogo.core.Preferences
+import io.github.marcinz.timetogo.core.Reply
+import io.github.marcinz.timetogo.core.Row
+import io.github.marcinz.timetogo.core.Rule
+import io.github.marcinz.timetogo.core.SKIP
+import io.github.marcinz.timetogo.core.Schedule
+import io.github.marcinz.timetogo.core.Selector
+import io.github.marcinz.timetogo.core.Ticket
 import java.time.ZonedDateTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class CoreTest {
     private val start = ZonedDateTime.parse("2026-05-02T12:30:00-07:00[America/Los_Angeles]").toInstant().toEpochMilli()
@@ -171,6 +188,38 @@ class CoreTest {
         assertTrue(plan(time = start + MINUTE).isEmpty())
         assertFalse(a.ring(start - MINUTE).maySnooze(start - MINUTE, 5))
     }
+    @Test fun onlyAnExistingZeroLeadTicketCanUseTheArrivalGracePeriod() {
+        val atStart = prefs.setChoice("one", 0)
+        val waiting = plan(p = atStart)
+        assertTrue(plan(time = start, p = atStart).isEmpty())
+        assertTrue(plan(time = start + 1, p = atStart).isEmpty())
+        val retained = plan(old = waiting, time = start + MINUTE, p = atStart).single()
+        assertEquals(waiting.single().token, retained.token)
+        assertTrue(retained.ring(start + MINUTE).active)
+        assertTrue(plan(old = waiting, time = start + MINUTE + 1, p = atStart).isEmpty())
+    }
+
+    @Test fun onlyWaitingTicketsReceiveEditedPreparationTimes() {
+        val original = plan().single()
+        val updated = plan(old = listOf(original), prep = 15).single()
+        assertEquals(original.token, updated.token)
+        assertEquals(original.due - 15 * MINUTE, updated.prepare)
+        val active = original.ring(original.due)
+        val snoozed = active.snooze(original.due, 5)
+        for (ticket in listOf(active, snoozed, active.stop())) {
+            assertEquals(ticket, plan(old = listOf(ticket), prep = 20, time = original.due).single())
+        }
+    }
+
+    @Test fun invalidTagStillExplainsWhyThePhoneOrRuleWon() {
+        val malformed = event.copy(description = "#alarm30\n#alarm20")
+        val manual = choice(malformed, prefs.setChoice("weekly", 10))
+        assertEquals(Origin.SERIES, manual.origin)
+        assertEquals(10, manual.lead)
+        assertEquals(Origin.RULE, choice(malformed).origin)
+        assertTrue(manual.tagWarning.orEmpty().contains("Multiple"))
+    }
+
     @Test fun testAlarmNeedsNoCalendarAndCannotReturnHoursLater() {
         val test = Schedule.test(now)
         assertEquals(test, Schedule.reconcile(emptyList(), listOf(test), now, 10).single())

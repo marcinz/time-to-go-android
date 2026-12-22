@@ -31,13 +31,15 @@ data class Access(
     companion object {
         fun read(c: Context): Access {
             val nm = c.getSystemService(NotificationManager::class.java)
-            fun importance(id: String) = nm.getNotificationChannel(id)?.importance ?: NotificationManager.IMPORTANCE_DEFAULT
+            fun importance(id: String) =
+                nm.getNotificationChannel(id)?.importance ?: NotificationManager.IMPORTANCE_DEFAULT
             val alarm = importance(Alerts.DEPARTURES)
             return Access(
                 c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED,
-                Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                    c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
                 nm.areNotificationsEnabled() && alarm != NotificationManager.IMPORTANCE_NONE,
-                Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent(),
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || nm.canUseFullScreenIntent(),
                 c.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM),
                 nm.currentInterruptionFilter !in setOf(NotificationManager.INTERRUPTION_FILTER_ALL,
                     NotificationManager.INTERRUPTION_FILTER_UNKNOWN),
@@ -56,6 +58,7 @@ object SystemAlarms {
     const val STOP = "stop"
     const val SNOOZE = "snooze"
     const val EXPIRY = "expiry"
+    private const val MIN_SCHEDULING_DELAY_MS = 150L
     private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
     fun action(c: Context, action: String, token: String = "next"): PendingIntent {
@@ -84,7 +87,8 @@ object SystemAlarms {
         }
         return try {
             if (next != null) {
-                am.setAlarmClock(AlarmManager.AlarmClockInfo(next.coerceAtLeast(now + 150L), home(c)), departure)
+                val time = next.coerceAtLeast(now + MIN_SCHEDULING_DELAY_MS)
+                am.setAlarmClock(AlarmManager.AlarmClockInfo(time, home(c)), departure)
             } else am.cancel(departure)
             if (prep != null && access.preparation) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prep, preparation)

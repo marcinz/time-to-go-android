@@ -14,6 +14,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import android.provider.CalendarContract
+import io.github.marcinz.timetogo.core.MINUTE
+
+private const val DELIVERY_TIMEOUT_MS = 12_000L
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,7 +24,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val lock = context.getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeToGo:delivery")
-        lock.acquire(12_000)
+        lock.acquire(DELIVERY_TIMEOUT_MS)
         Controller.dispatch(context, action, intent.data?.lastPathSegment) {
             if (lock.isHeld) lock.release()
             pending.finish()
@@ -59,6 +62,9 @@ class RefreshJob : JobService() {
         return params.jobId == PERIODIC
     }
     companion object {
+        private const val CHANGE_DELAY_MS = 750L
+        private const val MAX_CHANGE_DELAY_MS = 3_000L
+        private const val REFRESH_INTERVAL = 30 * MINUTE
         private const val CHANGES_A = 32
         private const val CHANGES_B = 33
         private const val PERIODIC = 34
@@ -72,10 +78,11 @@ class RefreshJob : JobService() {
                 val watch = JobInfo.TriggerContentUri(CalendarContract.CONTENT_URI,
                     JobInfo.TriggerContentUri.FLAG_NOTIFY_FOR_DESCENDANTS)
                 scheduler.schedule(JobInfo.Builder(id, component).addTriggerContentUri(watch)
-                    .setTriggerContentUpdateDelay(750).setTriggerContentMaxDelay(3000).build())
+                    .setTriggerContentUpdateDelay(CHANGE_DELAY_MS)
+                    .setTriggerContentMaxDelay(MAX_CHANGE_DELAY_MS).build())
             }
             if (PERIODIC !in active) scheduler.schedule(JobInfo.Builder(PERIODIC, component)
-                .setPeriodic(30 * 60_000L).setPersisted(true).build())
+                .setPeriodic(REFRESH_INTERVAL).setPersisted(true).build())
         }
         fun cancel(c: Context) {
             val scheduler = c.getSystemService(JobScheduler::class.java)

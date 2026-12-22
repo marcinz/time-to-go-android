@@ -3,14 +3,39 @@
 
 package io.github.marcinz.timetogo.ui
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,8 +43,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.marcinz.timetogo.alarm.Controller
 import io.github.marcinz.timetogo.alarm.ScreenState
-import io.github.marcinz.timetogo.core.*
+import io.github.marcinz.timetogo.core.CalendarRef
+import io.github.marcinz.timetogo.core.Field
+import io.github.marcinz.timetogo.core.Rule
+import io.github.marcinz.timetogo.core.Selector
 import java.util.UUID
+
+private const val MAX_PHRASE_LENGTH = 120
+private const val PREVIEW_LIMIT = 5
 
 @Composable
 fun RulesPage(s: ScreenState, settings: () -> Unit) {
@@ -27,7 +58,8 @@ fun RulesPage(s: ScreenState, settings: () -> Unit) {
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     val calendars = s.calendars.filter { it.key in s.prefs.selected }
     val now = System.currentTimeMillis()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Automatic rules", style = MaterialTheme.typography.headlineSmall)
         Detail("Match events you organize and invitations you accept. If two rules match, the earliest alarm wins.")
@@ -85,12 +117,8 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
     var field by rememberSaveable { mutableStateOf(existing?.field ?: Field.TITLE) }
     var minutes by rememberSaveable { mutableStateOf((existing?.lead ?: s.prefs.defaultLead).toString()) }
     var chosen by rememberSaveable { mutableStateOf((existing?.calendars ?: s.prefs.selected).toList()) }
-    var deleting by rememberSaveable { mutableStateOf(false) }
     val rule = Rule(id, phrase.trim(), field, chosen.toSet(), minutes.validLead() ?: -1)
-    val valid = rule.phrase.isNotEmpty() && rule.lead >= 0 && chosen.any { it in s.prefs.selected }
-    val now = System.currentTimeMillis()
-    val matches = s.rows.filter { it.event.start > now && rule.matches(it.event) }
-    val preview = s.prefs.copy(rules = s.prefs.rules.filterNot { it.id == id } + rule)
+    val valid = rule.validFor(s.prefs.selected)
     Editor(if (existing == null) "Add rule" else "Edit rule", close) {
         Label("Match a phrase in")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -98,40 +126,12 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
                 FilterChip(field == item, onClick = { field = item }, label = { Text(item.label) })
             }
         }
-        OutlinedTextField(value = phrase, onValueChange = { phrase = it.take(120) },
+        OutlinedTextField(value = phrase, onValueChange = { phrase = it.take(MAX_PHRASE_LENGTH) },
             singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text("Contains") },
             placeholder = { Text("Guitar class") })
-        Label("On these calendars")
-        for (cal in calendars) {
-            val selected = cal.key in chosen
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .toggleable(value = selected, role = Role.Checkbox, onValueChange = {
-                    chosen = if (it) chosen + cal.key else chosen - cal.key
-                }), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(selected, null)
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(cal.name)
-                    if (cal.account != cal.name) Detail(cal.account)
-                }
-            }
-        }
+        CalendarPicker(calendars, chosen) { chosen = it }
         MinuteEditor(minutes) { minutes = it }
-        if (valid) {
-            HorizontalDivider()
-            Label("Preview · " + matches.size + " matches")
-            if (matches.isEmpty()) Detail("No upcoming matches yet. The rule will still apply to new events.")
-            for (entry in matches.take(5)) {
-                val e = entry.event
-                val actual = Selector.choose(e, preview)
-                val at = actual.time(e)
-                Text(e.title)
-                Detail((if (at == null) "Off" else if (at <= now) "Rings now" else dayLabel(at) + " · " + c.clock(at)) +
-                    " · " + actual.reason)
-            }
-            if (matches.size > 5) Detail("And " + (matches.size - 5) + " more")
-            if (existing?.enabled == false) Detail("Preview assumes the rule is on. Saving keeps it paused.")
-        }
+        if (valid) RulePreview(s, rule, existing?.enabled == false)
         Button(enabled = valid, onClick = {
             Controller.edit(c) { p ->
                 val updated = rule.copy(enabled = existing?.enabled ?: true)
@@ -140,17 +140,69 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
             }
             close()
         }, modifier = Modifier.fillMaxWidth()) { Text("Save rule") }
-        if (existing != null) {
-            if (deleting) {
-                Text("Remove this rule and its alarms?")
-                Row {
-                    TextButton(onClick = { deleting = false }) { Text("Keep") }
-                    TextButton(onClick = {
-                        Controller.edit(c) { p -> p.copy(rules = p.rules.filterNot { it.id == id }) }
-                        close()
-                    }) { Text("Remove rule", color = MaterialTheme.colorScheme.error) }
-                }
-            } else TextButton(onClick = { deleting = true }) { Text("Remove rule", color = MaterialTheme.colorScheme.error) }
+        if (existing != null) RemoveRule(id, close)
+    }
+}
+
+private fun Rule.validFor(selected: Set<String>) =
+    phrase.isNotEmpty() && lead >= 0 && calendars.any { it in selected }
+
+@Composable
+private fun CalendarPicker(calendars: List<CalendarRef>, chosen: List<String>, select: (List<String>) -> Unit) {
+    Label("On these calendars")
+    for (cal in calendars) {
+        val selected = cal.key in chosen
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = {
+                select(if (it) chosen + cal.key else chosen - cal.key)
+            }), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(selected, null)
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(cal.name)
+                if (cal.account != cal.name) Detail(cal.account)
+            }
         }
     }
+}
+
+@Composable
+private fun RulePreview(s: ScreenState, rule: Rule, paused: Boolean) {
+    val c = LocalContext.current
+    val now = System.currentTimeMillis()
+    val matches = s.rows.filter { it.event.start > now && rule.matches(it.event) }
+    val preview = s.prefs.copy(rules = s.prefs.rules.filterNot { it.id == rule.id } + rule)
+    HorizontalDivider()
+    Label(if (matches.size == 1) "Preview · 1 match" else "Preview · " + matches.size + " matches")
+    if (matches.isEmpty()) Detail("No upcoming matches yet. The rule will still apply to new events.")
+    for (entry in matches.take(PREVIEW_LIMIT)) {
+        val e = entry.event
+        val actual = Selector.choose(e, preview)
+        val at = actual.time(e)
+        Text(e.title)
+        val time = when {
+            at == null -> "Off"
+            at <= now -> "Rings now"
+            else -> dayLabel(at) + " · " + c.clock(at)
+        }
+        Detail(time + " · " + actual.reason)
+    }
+    if (matches.size > PREVIEW_LIMIT) Detail("And " + (matches.size - PREVIEW_LIMIT) + " more")
+    if (paused) Detail("Preview assumes the rule is on. Saving keeps it paused.")
+}
+
+@Composable
+private fun RemoveRule(id: String, close: () -> Unit) {
+    val c = LocalContext.current
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    if (deleting) {
+        Text("Remove this rule and its alarms?")
+        Row {
+            TextButton(onClick = { deleting = false }) { Text("Keep") }
+            TextButton(onClick = {
+                Controller.edit(c) { p -> p.copy(rules = p.rules.filterNot { it.id == id }) }
+                close()
+            }) { Text("Remove rule", color = MaterialTheme.colorScheme.error) }
+        }
+    } else TextButton(onClick = { deleting = true }) { Text("Remove rule", color = MaterialTheme.colorScheme.error) }
 }

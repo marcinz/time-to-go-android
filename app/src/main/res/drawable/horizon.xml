@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Marcin Zalewski -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="126dp"
+    android:height="115dp"
+    android:viewportWidth="126"
+    android:viewportHeight="115">
+    <path
+        android:fillColor="#FFD480"
+        android:pathData="M61.74,40.25a21.42,21.42 0,1 0,42.84 0a21.42,21.42 0,1 0,-42.84 0" />
+    <path
+        android:fillColor="#45987B"
+        android:pathData="M0,115C32.76,78.2 69.3,4.6 126,63.25L126,115Z" />
+    <path
+        android:fillColor="#87D5AE"
+        android:pathData="M0,115C50.4,48.3 55.44,98.9 126,35.65L126,115Z" />
+    <path
+        android:strokeColor="#F4FBE1"
+        android:strokeLineCap="round"
+        android:strokeWidth="5.8"
+        android:pathData="M93.24,129.95C119.7,85.1 31.5,88.55 69.3,59.8" />
+</vector>

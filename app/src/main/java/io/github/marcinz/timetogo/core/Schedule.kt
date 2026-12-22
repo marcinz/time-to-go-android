@@ -56,21 +56,11 @@ object Schedule {
                   rearm: Set<String> = emptySet()): List<Ticket> {
         val known = old.associateBy { it.key }
         val next = linkedMapOf<String, Ticket>()
-        for (row in rows) {
-            val e = row.event
-            val prior = known[e.key]?.takeIf { e.key !in rearm }
-            val due = row.selection.time(e) ?: continue
-            if (e.start < now && prior?.active != true &&
-                !(prior != null && prior.due == e.start && now - e.start <= ARRIVAL_GRACE)) continue
+        for ((event, selection) in rows) {
+            val prior = known[event.key]?.takeUnless { event.key in rearm }
+            val due = selection.time(event) ?: continue
             val prep = if (prepMinutes > 0) due - prepMinutes * MINUTE else 0L
-            next[e.key] = when {
-                prior?.phase == Phase.DONE -> prior.copy(start = e.start)
-                prior != null && prior.start == e.start && prior.due == due ->
-                    if (prior.prepare == prep || prior.phase != Phase.WAITING) prior
-                    else prior.copy(prepare = prep, shown = prep in 1..now)
-                e.start <= now -> continue
-                else -> Ticket(e.key, e.start, due, prep, shown = prep in 1..now)
-            }
+            ticketFor(event, prior, due, prep, now)?.let { next[event.key] = it }
         }
         // Keep acknowledgments across short provider gaps. A rescan must not rearm a
         // stopped alarm simply because its row vanished and reappeared during sync.
@@ -79,6 +69,24 @@ object Schedule {
         known[TEST_ID]?.takeIf { it.phase != Phase.DONE }?.let { next[TEST_ID] = it }
         return next.values.sortedBy { it.wakeAt }
     }
+
+    private fun ticketFor(event: Occurrence, prior: Ticket?, due: Long, prep: Long, now: Long): Ticket? {
+        val start = event.start
+        // A zero-lead alarm may arrive just after the event starts. Only retain an
+        // existing ticket in that case, never create a new one for a past event.
+        val atStart = prior?.due == start && now - start <= ARRIVAL_GRACE
+        return when {
+            start < now && prior?.active != true && !atStart -> null
+            prior?.phase == Phase.DONE -> prior.copy(start = start)
+            prior?.start == start && prior.due == due -> prior.updatePreparation(prep, now)
+            start <= now -> null
+            else -> Ticket(event.key, start, due, prep, shown = prep in 1..now)
+        }
+    }
+
+    private fun Ticket.updatePreparation(prep: Long, now: Long) =
+        if (prepare == prep || phase != Phase.WAITING) this
+        else copy(prepare = prep, shown = prep in 1..now)
 
     fun transition(tickets: List<Ticket>, token: String, transform: (Ticket) -> Ticket) =
         tickets.map { if (it.token == token) transform(it) else it }

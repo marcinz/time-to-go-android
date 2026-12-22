@@ -4,7 +4,10 @@
 package io.github.marcinz.timetogo.alarm
 
 import android.annotation.SuppressLint
-import android.app.*
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -22,6 +25,8 @@ object Alerts {
     const val FOREGROUND_ID = 100
     private const val PREP_ID = 101
     private const val RING_ID = 102
+    private const val PULSE_MS = 250L
+    private const val PAUSE_MS = 120L
 
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
@@ -32,7 +37,7 @@ object Alerts {
                 description = "Alarm controls on this phone and connected watches. Sound uses alarm volume."
                 setSound(null, null)
                 enableVibration(true)
-                vibrationPattern = longArrayOf(0, 250, 120, 250)
+                vibrationPattern = longArrayOf(0, PULSE_MS, PAUSE_MS, PULSE_MS)
                 setShowBadge(false)
             },
             NotificationChannel(PREPARATION, "Get ready", NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -52,14 +57,15 @@ object Alerts {
             data = Uri.Builder().scheme("timetogo").authority("ring").appendPath(t.token).build()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        return PendingIntent.getActivity(c, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        return PendingIntent.getActivity(c, 0, intent, flags)
     }
 
     private fun base(c: Context, channel: String, title: String, line: String) =
         NotificationCompat.Builder(c, channel)
             .setSmallIcon(R.drawable.ic_alarm)
             .setContentTitle(title).setContentText(line)
-            .setColor(0xff176650.toInt())
+            .setColor(c.getColor(R.color.notification_accent))
             .setOnlyAlertOnce(true).setShowWhen(false)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
 

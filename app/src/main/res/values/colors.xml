@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Marcin Zalewski -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <color name="pine">#104F3F</color>
+    <color name="mint">#B9F3D8</color>
+    <color name="notification_accent">#176650</color>
+    <color name="light_primary">#12634C</color>
+    <color name="light_primary_container">#C4F0DD</color>
+    <color name="light_on_primary_container">#074632</color>
+    <color name="light_secondary">#485F56</color>
+    <color name="light_secondary_container">#D1EDDF</color>
+    <color name="light_on_secondary_container">#124E3F</color>
+    <color name="light_background">#F6F9F5</color>
+    <color name="light_on_background">#14271F</color>
+    <color name="light_surface_variant">#E7EFE8</color>
+    <color name="light_on_surface_variant">#4A6258</color>
+    <color name="light_surface_container">#ECF3EB</color>
+    <color name="light_surface_container_highest">#E1EBE4</color>
+    <color name="light_outline">#6C8377</color>
+    <color name="light_outline_variant">#D4E0D8</color>
+    <color name="light_tertiary_container">#FFEDC8</color>
+    <color name="light_on_tertiary_container">#634518</color>
+    <color name="dark_on_primary">#003827</color>
+    <color name="dark_primary_container">#1F4F41</color>
+    <color name="dark_on_primary_container">#C6F4DE</color>
+    <color name="dark_secondary">#B4CBBD</color>
+    <color name="dark_secondary_container">#274D3F</color>
+    <color name="dark_on_secondary_container">#D0F5DE</color>
+    <color name="dark_background">#101815</color>
+    <color name="dark_on_background">#E0EEE5</color>
+    <color name="dark_surface_variant">#293D34</color>
+    <color name="dark_on_surface_variant">#B7CDC1</color>
+    <color name="dark_surface_container_low">#19251F</color>
+    <color name="dark_surface_container_lowest">#121F19</color>
+    <color name="dark_surface_container">#1F3027</color>
+    <color name="dark_surface_container_high">#25372E</color>
+    <color name="dark_surface_container_highest">#304137</color>
+    <color name="dark_outline">#90A89A</color>
+    <color name="dark_outline_variant">#344B40</color>
+    <color name="dark_tertiary_container">#4D3915</color>
+    <color name="dark_on_tertiary_container">#FFE2A5</color>
+</resources>

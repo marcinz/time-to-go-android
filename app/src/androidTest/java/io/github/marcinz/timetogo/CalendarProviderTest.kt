@@ -6,30 +6,41 @@ package io.github.marcinz.timetogo
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
-import android.os.SystemClock
-import io.github.marcinz.timetogo.alarm.Alerts
-import io.github.marcinz.timetogo.alarm.Controller
-import io.github.marcinz.timetogo.data.LocalStore
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import android.content.ContentUris
 import android.content.ContentValues
 import android.os.Build
+import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Attendees as A
 import android.provider.CalendarContract.Calendars as C
 import android.provider.CalendarContract.Events as E
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import io.github.marcinz.timetogo.core.*
+import io.github.marcinz.timetogo.alarm.Alerts
+import io.github.marcinz.timetogo.alarm.Controller
+import io.github.marcinz.timetogo.core.DAY
+import io.github.marcinz.timetogo.core.Field
+import io.github.marcinz.timetogo.core.MINUTE
+import io.github.marcinz.timetogo.core.Origin
+import io.github.marcinz.timetogo.core.Preferences
+import io.github.marcinz.timetogo.core.Rule
 import io.github.marcinz.timetogo.data.CalendarReader
+import io.github.marcinz.timetogo.data.LocalStore
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume
 import org.junit.Before
 import org.junit.Test
-import org.junit.Assert.*
 import org.junit.runner.RunWith
-import java.util.UUID
 
 // Shell permissions belong to the test harness on a disposable virtual device only.
 // The application itself never requests permission to edit a calendar.
@@ -177,6 +188,21 @@ class CalendarProviderTest {
         val shared = rows().single()
         assertFalse(shared.selection.enabled)
         assertNotNull(shared.selection.tagWarning)
+    }
+
+    @Test fun malformedTagCannotBecomeValidByTruncation() {
+        add { put(E.DESCRIPTION, "#alarm30" + " ".repeat(120) + "ignore this") }
+        val row = rows().single()
+        assertFalse(row.selection.enabled)
+        assertNotNull(row.selection.tagWarning)
+        assertFalse(row.event.description.contains("ignore this"))
+    }
+
+    @Test fun publicEventsCannotUseTagsEvenOnAnOwnerCalendar() {
+        add { put(E.ACCESS_LEVEL, E.ACCESS_PUBLIC) }
+        val row = rows().single()
+        assertFalse(row.selection.enabled)
+        assertNotNull(row.selection.tagWarning)
     }
 
     @Test fun invitationRequiresAcceptanceAndCannotSupplyTags() {

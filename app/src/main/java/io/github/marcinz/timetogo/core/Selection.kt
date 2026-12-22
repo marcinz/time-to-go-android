@@ -9,6 +9,7 @@ const val MINUTE = 60_000L
 const val DAY = 24 * 60 * MINUTE
 const val SKIP = -1
 const val MAX_LEAD = 1440
+private const val CHOICE_RETENTION = 7 * DAY
 
 // IDs scope all choices to one calendar. No titles, addresses or account names go to the boot store.
 fun opaqueId(vararg parts: Any): String =
@@ -45,10 +46,14 @@ data class Rule(
     val enabled: Boolean = true
 ) {
     fun matches(event: Occurrence): Boolean {
-        if (!enabled || !event.ruleEligible || event.calendar !in calendars ||
-            phrase.isBlank() || lead !in 0..MAX_LEAD) return false
-        return (field != Field.LOCATION && event.title.contains(phrase.trim(), ignoreCase = true)) ||
-            (field != Field.TITLE && event.location.contains(phrase.trim(), ignoreCase = true))
+        val configured = enabled && phrase.isNotBlank() && lead in 0..MAX_LEAD
+        if (!configured || !event.ruleEligible || event.calendar !in calendars) return false
+        val query = phrase.trim()
+        return when (field) {
+            Field.TITLE -> event.title.contains(query, ignoreCase = true)
+            Field.LOCATION -> event.location.contains(query, ignoreCase = true)
+            Field.EITHER -> event.title.contains(query, true) || event.location.contains(query, true)
+        }
     }
 }
 
@@ -84,7 +89,7 @@ data class Preferences(
         }
         val latest = hints.filterKeys { it in choices } + seen
         // Discard old single-date choices after a grace period for late sync.
-        val past = latest.filterValues { !it.series && it.start < now - 7 * DAY }.keys
+        val past = latest.filterValues { !it.series && it.start < now - CHOICE_RETENTION }.keys
         return copy(choices = choices - past, hints = latest - past)
     }
 
@@ -117,13 +122,17 @@ data class Selection(
 object Selector {
     private val tagLine = Regex("#alarm([0-9]{1,4})", RegexOption.IGNORE_CASE)
     private fun manual(lead: Int, series: Boolean, warning: String?): Selection {
-        val scope = if (series) "Entire series" else "Set on phone"
-        return Selection(lead, if (series) Origin.SERIES else Origin.DATE,
-            if (lead == SKIP) if (series) "Series off" else "Skipped" else scope, warning)
+        val reason = when {
+            lead == SKIP -> if (series) "Series off" else "Skipped"
+            series -> "Entire series"
+            else -> "Set on phone"
+        }
+        return Selection(lead, if (series) Origin.SERIES else Origin.DATE, reason, warning)
     }
 
-    fun choose(e: Occurrence, p: Preferences): Selection {
-        if (!e.available || e.calendar !in p.selected) return Selection(null, Origin.NONE, "Unavailable")
+    private data class Tag(val minutes: Int?, val warning: String?)
+
+    private fun parseTag(e: Occurrence, p: Preferences): Tag {
         val tags = e.description.lineSequence().map { it.trim() }
             .filter { it.startsWith("#alarm", ignoreCase = true) }.take(2).toList()
         val minutes = tags.singleOrNull()?.let { tagLine.matchEntire(it) }
@@ -136,12 +145,26 @@ object Selector {
             minutes == null -> "Invalid tag. Try #alarm30 on a line by itself."
             else -> null
         }
-        p.choices[e.key]?.let { return manual(it, false, warning) }
-        e.series?.let { key -> p.choices[key]?.let { return manual(it, true, warning) } }
-        if (warning == null && minutes != null) return Selection(minutes, Origin.TAG, "Calendar tag #alarm$minutes")
-        val winner = p.rules.filter { it.matches(e) }.maxByOrNull { it.lead }
-        if (winner != null) return Selection(winner.lead, Origin.RULE, "Rule · " + winner.phrase, warning)
-        return Selection(null, Origin.NONE, "Off", warning)
+        return Tag(minutes.takeIf { warning == null }, warning)
+    }
+
+    fun choose(e: Occurrence, p: Preferences): Selection {
+        if (!e.available || e.calendar !in p.selected) return Selection(null, Origin.NONE, "Unavailable")
+        val tag = parseTag(e, p)
+        val date = p.choices[e.key]
+        val series = e.series?.let { p.choices[it] }
+        return when {
+            date != null -> manual(date, false, tag.warning)
+            series != null -> manual(series, true, tag.warning)
+            tag.minutes != null -> Selection(tag.minutes, Origin.TAG, "Calendar tag #alarm" + tag.minutes)
+            else -> fromRules(e, p.rules, tag.warning)
+        }
+    }
+
+    private fun fromRules(event: Occurrence, rules: List<Rule>, warning: String?): Selection {
+        val winner = rules.filter { it.matches(event) }.maxByOrNull { it.lead }
+        return if (winner == null) Selection(null, Origin.NONE, "Off", warning)
+        else Selection(winner.lead, Origin.RULE, "Rule · " + winner.phrase, warning)
     }
 }
 

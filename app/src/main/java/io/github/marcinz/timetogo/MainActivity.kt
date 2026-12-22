@@ -13,10 +13,17 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.marcinz.timetogo.alarm.*
-import io.github.marcinz.timetogo.ui.*
+import io.github.marcinz.timetogo.alarm.Access
+import io.github.marcinz.timetogo.alarm.Alerts
+import io.github.marcinz.timetogo.alarm.Controller
+import io.github.marcinz.timetogo.ui.GoTheme
+import io.github.marcinz.timetogo.ui.Home
+import io.github.marcinz.timetogo.ui.RingScreen
+
+private const val RESCAN_DEBOUNCE_MS = 450L
 
 class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -24,7 +31,7 @@ class MainActivity : ComponentActivity() {
     private val observer = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
             handler.removeCallbacks(update)
-            handler.postDelayed(update, 450)
+            handler.postDelayed(update, RESCAN_DEBOUNCE_MS)
         }
     }
 

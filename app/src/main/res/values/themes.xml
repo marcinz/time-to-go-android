@@ -10,5 +10,4 @@
         <item name="android:windowNoTitle">true</item>
     </style>
     <color name="surface">#F6F9F5</color>
-    <color name="pine">#104F3F</color>
 </resources>

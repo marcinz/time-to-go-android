@@ -6,11 +6,25 @@ package io.github.marcinz.timetogo.alarm
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.*
-import android.os.*
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
+import android.os.Build
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import io.github.marcinz.timetogo.core.RING_LIMIT
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 class RingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -29,7 +43,8 @@ class RingService : Service() {
     }
     @Suppress("DEPRECATION")
     private val vibrator by lazy {
-        if (Build.VERSION.SDK_INT >= 31) getSystemService(VibratorManager::class.java).defaultVibrator
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            getSystemService(VibratorManager::class.java).defaultVibrator
         else getSystemService(Vibrator::class.java)
     }
 
@@ -79,7 +94,9 @@ class RingService : Service() {
     private fun play(vibrate: Boolean) {
         if (wakeLock?.isHeld != true) {
             wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeToGo:alarm").apply { acquire(RING_LIMIT + 5000) }
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeToGo:alarm").apply {
+                    acquire(RING_LIMIT + RELEASE_MARGIN_MS)
+                }
         }
         if (ringtone == null) {
             if (!focusHeld) focusHeld = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
@@ -94,7 +111,8 @@ class RingService : Service() {
             }.getOrNull()
         }
         if (vibrate && !vibrating) {
-            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 480, 220, 480, 1100), 0), attributes)
+            val pattern = longArrayOf(0, PULSE_MS, PAUSE_MS, PULSE_MS, REPEAT_PAUSE_MS)
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0), attributes)
             vibrating = true
         } else if (!vibrate && vibrating) {
             vibrator.cancel()
@@ -123,10 +141,16 @@ class RingService : Service() {
     override fun onBind(intent: Intent?) = null
 
     companion object {
+        private const val RELEASE_MARGIN_MS = 5_000L
+        private const val START_TIMEOUT_MS = 5_000L
+        private const val PULSE_MS = 480L
+        private const val PAUSE_MS = 220L
+        private const val REPEAT_PAUSE_MS = 1_100L
+
         @Volatile private var requestedAt: Long? = null
         fun markStarting() { requestedAt = SystemClock.elapsedRealtime() }
         fun clearRequest() { requestedAt = null }
-        fun isStarting() = requestedAt?.let { SystemClock.elapsedRealtime() - it in 0..5000L } == true
+        fun isStarting() = requestedAt?.let { SystemClock.elapsedRealtime() - it in 0..START_TIMEOUT_MS } == true
 
         @Volatile var running: Boolean = false
             private set

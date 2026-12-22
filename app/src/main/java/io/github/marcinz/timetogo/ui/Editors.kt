@@ -3,25 +3,55 @@
 
 package io.github.marcinz.timetogo.ui
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.github.marcinz.timetogo.alarm.*
-import io.github.marcinz.timetogo.core.*
+import io.github.marcinz.timetogo.R
+import io.github.marcinz.timetogo.alarm.Controller
+import io.github.marcinz.timetogo.alarm.ScreenState
+import io.github.marcinz.timetogo.core.MAX_LEAD
+import io.github.marcinz.timetogo.core.MINUTE
+import io.github.marcinz.timetogo.core.Phase
 import io.github.marcinz.timetogo.core.Row as Appointment
+import io.github.marcinz.timetogo.core.SKIP
+import io.github.marcinz.timetogo.core.Selection
 
 @Composable
 fun Editor(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -50,7 +80,7 @@ fun MinuteEditor(value: String, change: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        for (n in listOf(10, 15, 30, 45, 60)) FilterChip(selected = value == n.toString(),
+        for (n in integerArrayResource(R.array.lead_minutes)) FilterChip(selected = value == n.toString(),
             onClick = { change(n.toString()) }, label = { Text(n.toString()) })
     }
     if (value.validLead() == null) Detail("Choose 0 to 1,440 minutes. Zero rings at the event start.")
@@ -66,7 +96,7 @@ fun EventEditor(s: ScreenState, row: Appointment, close: () -> Unit) {
     val key = if (all && series != null) series else e.key
     val manual = s.prefs.choices[key]
     var minutes by rememberSaveable(key) {
-        mutableStateOf((manual?.takeIf { it >= 0 } ?: row.selection.lead?.takeIf { it >= 0 } ?: s.prefs.defaultLead).toString())
+        mutableStateOf(initialLead(manual, row.selection, s.prefs.defaultLead).toString())
     }
     fun save(lead: Int?) {
         val changed = if (!all || s.prefs.choices[e.key] == null) setOf(e.key) else emptySet()
@@ -83,43 +113,69 @@ fun EventEditor(s: ScreenState, row: Appointment, close: () -> Unit) {
                 FilterChip(!all, onClick = { all = false }, label = { Text("This date") })
                 FilterChip(all, onClick = { all = true }, label = { Text("Entire series") })
             }
-            if (all && s.prefs.choices.containsKey(e.key)) Advisory("This date has its own setting. Clear it to follow the series.")
-        }
-        val source = row.selection.reason
-        if (row.selection.enabled) Detail("Current choice · " + source + " · " + leadText(row.selection.lead!!))
-        else Detail("Current choice · " + source)
-        row.selection.tagWarning?.let { Detail(it) }
-        MinuteEditor(minutes) { minutes = it }
-        val lead = minutes.validLead()
-        if (lead != null) {
-            val whenToLeave = e.start - lead * MINUTE
-            val late = whenToLeave <= System.currentTimeMillis()
-            val preparation = whenToLeave - s.prefs.prep * MINUTE
-            if (late && !all) Advisory("The departure time has passed. Setting this alarm will ring now.")
-            else {
-                Text("Leave " + dayLabel(whenToLeave).lowercase() + " at " + c.clock(whenToLeave),
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
-                if (s.prefs.prep > 0 && preparation > System.currentTimeMillis())
-                    Detail("Get ready " + dayLabel(preparation).lowercase() + " at " + c.clock(preparation))
+            if (all && s.prefs.choices.containsKey(e.key)) {
+                Advisory("This date has its own setting. Clear it to follow the series.")
             }
         }
-        Button(onClick = { save(lead) }, enabled = lead != null, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text(when {
-                all -> "Set series alarm"
-                t?.phase == Phase.DONE -> "Set alarm again"
-                else -> "Set alarm"
-            })
+        CurrentChoice(row.selection)
+        MinuteEditor(minutes) { minutes = it }
+        val lead = minutes.validLead()
+        if (lead != null) DeparturePreview(e.start - lead * MINUTE, s.prefs.prep, all)
+        val label = when {
+            all -> "Set series alarm"
+            t?.phase == Phase.DONE -> "Set alarm again"
+            else -> "Set alarm"
         }
-        if (manual != SKIP) OutlinedButton(onClick = { save(SKIP) }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (all) "Turn off series" else if (series == null) "Turn off alarm" else "Skip this date")
+        Button(onClick = { save(lead) }, enabled = lead != null,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+            Text(label)
         }
-        if (manual != null) TextButton(onClick = { save(null) }, modifier = Modifier.fillMaxWidth()) {
-            Text(when {
-                manual == SKIP && !all -> "Undo skip"
-                all -> "Clear series setting"
-                else -> "Clear phone setting"
-            })
-        }
+        ChoiceActions(manual, all, series != null, ::save)
         Detail("Private to this phone. Clearing a setting restores any lower-priority choice.")
+    }
+}
+
+private fun initialLead(manual: Int?, current: Selection, default: Int) =
+    manual?.takeIf { it >= 0 } ?: current.lead?.takeIf { it >= 0 } ?: default
+
+@Composable
+private fun CurrentChoice(choice: Selection) {
+    val lead = choice.lead?.takeIf { it >= 0 }
+    val timing = if (lead == null) "" else " · " + leadText(lead)
+    Detail("Current choice · " + choice.reason + timing)
+    choice.tagWarning?.let { Detail(it) }
+}
+
+@Composable
+private fun DeparturePreview(departure: Long, prep: Int, all: Boolean) {
+    val context = LocalContext.current
+    val now = System.currentTimeMillis()
+    if (departure <= now && !all) {
+        Advisory("The departure time has passed. Setting this alarm will ring now.")
+    } else {
+        Text("Leave " + dayLabel(departure).lowercase() + " at " + context.clock(departure),
+            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+        val preparation = departure - prep * MINUTE
+        if (prep > 0 && preparation > now) {
+            Detail("Get ready " + dayLabel(preparation).lowercase() + " at " + context.clock(preparation))
+        }
+    }
+}
+
+@Composable
+private fun ChoiceActions(manual: Int?, all: Boolean, recurring: Boolean, save: (Int?) -> Unit) {
+    if (manual != SKIP) OutlinedButton(onClick = { save(SKIP) }, modifier = Modifier.fillMaxWidth()) {
+        Text(when {
+            all -> "Turn off series"
+            recurring -> "Skip this date"
+            else -> "Turn off alarm"
+        })
+    }
+    if (manual != null) TextButton(onClick = { save(null) }, modifier = Modifier.fillMaxWidth()) {
+        Text(when {
+            manual == SKIP && !all -> "Undo skip"
+            all -> "Clear series setting"
+            else -> "Clear phone setting"
+        })
     }
 }
