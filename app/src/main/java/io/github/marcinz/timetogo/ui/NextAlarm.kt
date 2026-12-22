@@ -74,7 +74,7 @@ private fun EmptyHero(linked: Boolean, calendar: Boolean, openAccess: () -> Unit
     Text(when {
         linked -> "Tap an event below to set an alarm."
         calendar -> "Pick the calendars you want to use."
-        else -> "Choose which calendar events should ring when it’s time to go."
+        else -> CALENDAR_NOTICE
     }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 42.dp))
     Spacer(Modifier.height(22.dp))
     if (!linked) Button(onClick = openAccess, modifier = Modifier.padding(end = 78.dp),

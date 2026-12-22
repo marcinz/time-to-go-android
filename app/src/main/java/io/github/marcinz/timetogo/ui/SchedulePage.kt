@@ -117,6 +117,7 @@ private fun SetupCard(settings: () -> Unit) {
             Detail("Read-only access. Your schedule stays on this phone.", Modifier.weight(1f))
         }
         TextButton(onClick = settings) { Text("Set up a test alarm") }
+        PrivacyPolicyButton()
     }
 }
 

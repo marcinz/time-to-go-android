@@ -1,5 +1,10 @@
 # Changes
 
+## 0.1.3 · version code 4 · in development
+
+- Explains how calendar access keeps alarms up to date in the background before Android asks for permission.
+- Adds an offline privacy policy to first-time setup and Settings. No new permissions or network access.
+
 ## 0.1.2 · version code 3 · pre-release
 
 - Targets Android 17 while retaining support for Android 10 and newer.

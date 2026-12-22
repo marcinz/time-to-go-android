@@ -139,7 +139,7 @@ private fun CalendarSettings(s: ScreenState, gate: (Gate) -> Unit) {
     SheetCard {
         Text("Calendars", style = MaterialTheme.typography.titleLarge)
         if (!a.calendar) {
-            Detail("Allow read-only access, then select the calendars you want to use.")
+            Detail(CALENDAR_NOTICE)
             Button(onClick = { gate(Gate.CALENDAR) }) { Text("Allow calendar") }
         } else if (s.calendars.isEmpty()) {
             Detail("No calendars found. Turn on calendar sync in Android and refresh.")
@@ -154,6 +154,7 @@ private fun CalendarSettings(s: ScreenState, gate: (Gate) -> Unit) {
             }
         }
         if (a.calendar) TextButton(onClick = { gate(Gate.APP) }) { Text("Manage calendar permission") }
+        PrivacyPolicyButton()
     }
 }
 

@@ -100,6 +100,8 @@ ChatGPT handles this separate, on-request review. The Android app contains no AI
 
 ## Privacy and updates
 
+Read the [Time to Go privacy policy](app/src/main/res/raw/privacy.md) here or offline in **Settings → Calendars → Privacy policy**.
+
 The app requests no internet, location, contacts or calendar-write permission. There are no ad or analytics SDKs. Event titles and locations are used in memory and can appear in private notifications according to your device settings. The lock-screen public notification is generic. The operating system can forward notifications to connected devices.
 
 Rules, preferences and selected identifiers are in local storage excluded from backup. Before first unlock, only opaque alarm identifiers, timing, delivery status, snooze interval and vibration preference are available. Uninstalling or clearing app data removes choices. To keep them, install a newer APK with the same application ID and signer over the current installation.
