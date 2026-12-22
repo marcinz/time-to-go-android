@@ -1,6 +1,14 @@
 package io.github.marcinz.timetogo
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.os.SystemClock
+import io.github.marcinz.timetogo.alarm.Alerts
+import io.github.marcinz.timetogo.alarm.Controller
+import io.github.marcinz.timetogo.data.LocalStore
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.content.ContentUris
 import android.content.ContentValues
 import android.os.Build
@@ -98,6 +106,63 @@ class CalendarProviderTest {
     })!!
 
     private fun rows() = CalendarReader.read(cr, p, now).rows
+
+    private fun settle() {
+        val ready = CountDownLatch(1)
+        Controller.refresh(app, finished = { ready.countDown() })
+        assertTrue(ready.await(10, TimeUnit.SECONDS))
+        assertNull(Controller.state.value.warning)
+    }
+
+    @Test fun preparationDismissalAndCalendarChangesReachAlarmManager() {
+        val original = LocalStore(app).readPreferences()
+        val due = now + 5 * MINUTE + 6500
+        val whenToStart = due + 30 * MINUTE
+        val id = add {
+            put(E.DTSTART, whenToStart)
+            put(E.DTEND, whenToStart + 45 * MINUTE)
+        }
+        val item = ContentUris.withAppendedId(syncEvents, id)
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        val notices = app.getSystemService(NotificationManager::class.java)
+        try {
+            Controller.edit(app) { p.copy(prep = 5) }
+            settle()
+            val t = Controller.state.value.next!!
+            assertEquals(due, t.due)
+            assertEquals(due, alarms.nextAlarmClock.triggerTime)
+            fun prepared() = notices.activeNotifications.firstOrNull {
+                it.tag == t.token && it.notification.channelId == Alerts.PREPARATION
+            }
+            val limit = SystemClock.elapsedRealtime() + 15000
+            while (prepared() == null && SystemClock.elapsedRealtime() < limit) SystemClock.sleep(100)
+            val notice = requireNotNull(prepared()) { "Get ready notification did not arrive" }
+            assertTrue(System.currentTimeMillis() >= t.prepare)
+            assertFalse(Controller.state.value.next!!.active)
+            notices.cancel(notice.tag, notice.id)
+            settle()
+            assertNull(prepared())
+            assertTrue(Controller.state.value.next!!.shown)
+            assertEquals(due, alarms.nextAlarmClock.triggerTime)
+            cr.update(item, ContentValues().apply {
+                put(E.DTSTART, whenToStart + 15 * MINUTE)
+                put(E.DTEND, whenToStart + 60 * MINUTE)
+            }, null, null)
+            settle()
+            val changed = Controller.state.value.next!!
+            assertNotEquals(t.token, changed.token)
+            assertFalse(changed.shown)
+            assertEquals(t.prepare + 15 * MINUTE, changed.prepare)
+            assertEquals(due + 15 * MINUTE, alarms.nextAlarmClock.triggerTime)
+            cr.update(item, ContentValues().apply { put(E.STATUS, E.STATUS_CANCELED) }, null, null)
+            settle()
+            assertNull(Controller.state.value.next)
+            assertNotEquals(app.packageName, alarms.nextAlarmClock?.showIntent?.creatorPackage)
+        } finally {
+            Controller.edit(app) { original }
+            settle()
+        }
+    }
 
     @Test fun privateTagStopsWhenGuestIsAdded() {
         val id = add()

@@ -143,8 +143,8 @@ fun Horizon(modifier: Modifier) {
         val h = size.height
         drawCircle(Sun, w * .17f, Offset(w * .66f, h * .35f))
         drawPath(Path().apply {
-            moveTo(0f, h * .8f)
-            cubicTo(w * .26f, h * .72f, w * .55f, h * .04f, w, h * .55f)
+            moveTo(0f, h)
+            cubicTo(w * .26f, h * .68f, w * .55f, h * .04f, w, h * .55f)
             lineTo(w, h); lineTo(0f, h); close()
         }, Color(0xFF45987B))
         drawPath(Path().apply {

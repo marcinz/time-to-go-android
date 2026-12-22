@@ -49,6 +49,10 @@ data class Rule(
     }
 }
 
+// Remember only the last known time and calendar for private choices. If the
+// provider replaces an event, never guess that another appointment is the same.
+data class ChoiceHint(val calendar: String, val start: Long, val series: Boolean)
+
 data class Preferences(
     val selected: Set<String> = emptySet(),
     val privateTags: Set<String> = emptySet(),
@@ -57,11 +61,41 @@ data class Preferences(
     val defaultLead: Int = 30,
     val prep: Int = 0,
     val snooze: Int = 5,
-    val vibrate: Boolean = true
+    val vibrate: Boolean = true,
+    val hints: Map<String, ChoiceHint> = emptyMap()
 ) {
     fun setChoice(key: String, lead: Int?): Preferences {
         require(lead == null || lead in SKIP..MAX_LEAD)
-        return copy(choices = if (lead == null) choices - key else choices + (key to lead))
+        return copy(choices = if (lead == null) choices - key else choices + (key to lead),
+            hints = if (lead == null) hints - key else hints)
+    }
+
+    fun trackChoices(rows: List<Row>, now: Long): Preferences {
+        if (choices.isEmpty()) return if (hints.isEmpty()) this else copy(hints = emptyMap())
+        val seen = mutableMapOf<String, ChoiceHint>()
+        for ((event) in rows) {
+            if (event.key in choices) seen[event.key] = ChoiceHint(event.calendar, event.start, false)
+            val series = event.series ?: continue
+            if (series in choices && event.start > now && event.start < (seen[series]?.start ?: Long.MAX_VALUE))
+                seen[series] = ChoiceHint(event.calendar, event.start, true)
+        }
+        val latest = hints.filterKeys { it in choices } + seen
+        // Discard old single-date choices after a grace period for late sync.
+        val past = latest.filterValues { !it.series && it.start < now - 7 * DAY }.keys
+        return copy(choices = choices - past, hints = latest - past)
+    }
+
+    fun unmatched(rows: List<Row>, now: Long): List<ChoiceHint> {
+        if (hints.isEmpty()) return emptyList()
+        val linked = buildSet {
+            for ((e) in rows) {
+                add(e.key)
+                e.series?.let { add(it) }
+            }
+        }
+        return hints.filter { (id, hint) ->
+            hint.calendar in selected && hint.start > now && id !in linked && id in choices
+        }.values.sortedBy { it.start }
     }
 }
 
@@ -94,7 +128,7 @@ object Selector {
         val warning = when {
             tags.isEmpty() -> null
             !e.owner || !e.verifiedSolo -> "Tag ignored on a shared or unverified event"
-            e.calendar !in p.privateTags -> "Private tags are off for this calendar"
+            e.calendar !in p.privateTags -> "Reading tags is off for this calendar"
             tags.size > 1 -> "Multiple tags ignored. Use one #alarm line."
             minutes == null -> "Invalid tag. Try #alarm30 on a line by itself."
             else -> null

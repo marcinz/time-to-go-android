@@ -4,7 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -33,7 +34,7 @@ import kotlinx.coroutines.delay
 enum class Gate { CALENDAR, ALERTS, ALARMS, FULL_SCREEN, VOLUME, QUIET, PREP, POPUP, APP }
 
 fun Context.openSetting(gate: Gate) {
-    val app = Uri.parse("package:$packageName")
+    val app = "package:$packageName".toUri()
     val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
     val target = when (gate) {
         Gate.ALERTS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -73,7 +74,7 @@ private fun gateLauncher(): (Gate) -> Unit {
         if (requested != null && c.checkSelfPermission(requested) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
             (!history.getBoolean(requested, false) || (c as? Activity)?.shouldShowRequestPermissionRationale(requested) == true)) {
             pending.value = gate
-            history.edit().putBoolean(requested, true).apply()
+            history.edit { putBoolean(requested, true) }
             launcher.launch(requested)
         } else c.openSetting(gate)
     }
@@ -88,10 +89,11 @@ fun Home(s: ScreenState) {
     var tab by rememberSaveable { mutableStateOf(Tab.EVENTS) }
     var refreshing by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
+    val testing = s.next?.test == true
+    LaunchedEffect(testing) {
         while (true) {
             now = System.currentTimeMillis()
-            delay(if (s.next?.test == true) 1000 else 5000)
+            delay(if (testing) 1000 else 5000)
         }
     }
     BackHandler(tab != Tab.EVENTS) { tab = Tab.EVENTS }
@@ -134,7 +136,7 @@ fun Home(s: ScreenState) {
                     !s.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     tab == Tab.EVENTS -> SchedulePage(s, now, gate) { tab = Tab.SETTINGS }
                     tab == Tab.RULES -> RulesPage(s) { tab = Tab.SETTINGS }
-                    else -> SettingsPage(s, gate)
+                    else -> SettingsPage(s, now, gate)
                 }
             }
         }

@@ -47,7 +47,10 @@ class LocalStore(private val context: Context) {
                 Rule(it.getString("id"), it.getString("phrase"), Field.valueOf(it.getString("field")),
                     it.getJSONArray("calendars").strings(), it.getInt("lead"), it.getBoolean("enabled"))
             },
-            o.getInt("lead"), o.getInt("prep"), o.getInt("snooze"), o.getBoolean("vibrate")
+            o.getInt("lead"), o.getInt("prep"), o.getInt("snooze"), o.getBoolean("vibrate"),
+            o.optJSONArray("hints")?.objects()?.associate {
+                it.getString("id") to ChoiceHint(it.getString("calendar"), it.getLong("start"), it.getBoolean("series"))
+            }.orEmpty()
         )
     }
 
@@ -56,6 +59,14 @@ class LocalStore(private val context: Context) {
             put("selected", JSONArray(p.selected))
             put("tags", JSONArray(p.privateTags))
             put("choices", JSONObject(p.choices))
+            put("hints", JSONArray(p.hints.map { (id, hint) ->
+                JSONObject().apply {
+                    put("id", id)
+                    put("calendar", hint.calendar)
+                    put("start", hint.start)
+                    put("series", hint.series)
+                }
+            }))
             put("rules", JSONArray(p.rules.map { r ->
                 JSONObject().apply {
                     put("id", r.id)

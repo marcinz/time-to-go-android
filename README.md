@@ -1,0 +1,66 @@
+# Time to Go
+
+A departure alarm for selected events on Android 10 or newer. The phone rings at a fixed lead time. A connected Pixel Watch can show a brief notification with **Snooze** and **Stop**. The app can run offline and reads the calendars already synced to Android.
+
+## Set up
+
+1. Open **Settings** in Time to Go. Allow notifications and **Alarms & reminders**. Check **Full-screen alarms** and **Alarm volume**. A quiet mode or a muted alarm volume can silence playback.
+2. Tap **Test alarm in 15 seconds**. Lock the phone and check that the sound and controls work. You can do this before allowing calendar access.
+3. Allow read-only calendar access and enable the calendars you want. Keep your normal calendar reminders enabled.
+4. On **Schedule**, select a date and enter the number of minutes before the event. For a recurring event you can choose **This date** or **Entire series**. Check the time and source on the schedule. **Alarms only** filters the list.
+
+An event at 12:30 PM with a 30-minute lead rings at noon. An optional **Get ready** notification 10 minutes earlier appears at 11:50 AM. Dismissing that reminder leaves the noon alarm in place. No travel time or live traffic is calculated.
+
+## Choose what rings
+
+| Priority | Choice | How it works |
+| --- | --- | --- |
+| 1 | This date | Set an alarm, skip the date, or clear the choice to inherit the next setting. |
+| 2 | Entire series | Set one lead time for every linked occurrence, or turn the series off. A date override still wins. |
+| 3 | Calendar tag | Enable **Read #alarm tags** on a trusted calendar. Put one line such as `#alarm30` in the event description from any device. |
+| 4 | Automatic rules | Choose calendars, a phrase in a title, location or either, and a lead time. Preview the matches. The earliest matching rule wins. |
+| 5 | No match | Time to Go stays silent. Existing Calendar notifications work as before. |
+
+- Try a title rule for `Guitar class`. Preview the matches, including makeup lessons. A location rule can miss events with no location.
+- Rules apply to your own events and accepted invitations from any organizer. Changing an invitation to Maybe or unanswered removes its automatic rule match. Declined, canceled and all-day events are excluded.
+- Tags accept 0–1440 minutes. Zero rings at the start. Tags must be on their own line. Conflicting, malformed, public, guest and unverified tags are ignored. Check the reason in the event editor. The app only accepts tags on an enabled owner calendar for events you organize without guests. People with access to descriptions can read the tags. People with editing rights can change them.
+- Phone choices and rules stay local. Use these for shared lessons and invitations. Switching a calendar off removes its active alarms and disables tag reading. Stored choices and rules can apply again when the calendar is re-enabled.
+- If the departure time has passed and the event is still ahead, a newly enabled alarm can ring immediately. An acknowledged occurrence stays quiet on refresh. **Set alarm again** explicitly rearms it.
+
+## Ringing and the watch
+
+The phone uses the system alarm sound and alarm volume. In **Settings**, choose the snooze interval, optional advance reminder and repeated phone vibration. Snooze is available when a second ring fits before the event. Unanswered alarms stop after ten minutes. Use **Stop** to end the current ring. Swiping a notification away leaves playback running.
+
+Allow Time to Go notifications in the Pixel Watch app. Expand the watch notification to use **Snooze** or **Stop**. A brief vibration is expected. The watch has no separate schedule, repeating ring or required app. The phone handles the alarm even if the watch disconnects. Google Clock's [alarm sync](https://support.google.com/googlepixelwatch/answer/16765734?hl=en) is a separate feature. See [Wear OS notification behavior](https://developer.android.com/training/wearables/notifications).
+
+## Calendar changes
+
+Time to Go reads the next 45 days of timed events. It refreshes on opening, when Android reports calendar changes, periodically, and before a scheduled alert. **Refresh** checks the phone's calendar. A remote edit must reach the phone first. When in doubt, sync your calendar app before refreshing here.
+
+A linked move keeps a private date choice and uses the new start. A cancellation removes the reminder, alarm and snooze after sync. A separate replacement needs a matching rule or new selection. A missing match for an upcoming private choice produces a warning. Review choices after re-adding a calendar or replacing a series.
+
+Android can delay background changes. When a read fails temporarily, the last saved schedule can still ring. Check app warnings. A powered-off phone cannot ring. After force-stopping, reopen the app. After restarting, unlock the phone as soon as convenient to recheck the calendar. Until then the phone uses saved times and generic alarm controls.
+
+## Optional ChatGPT review
+
+Choose **Settings → Calendar tags & ChatGPT → Copy review prompt**. Paste it into ChatGPT with the appropriate personal Google Calendar connected. The copied prompt contains no event details. Review the proposed dates, times, tags and recurrence scope. Approve only the individual edits you want. If write access or privacy is uncertain, use a phone choice instead. Check each effective time in Time to Go after sync.
+
+ChatGPT handles this separate, on-request review. The Android app contains no AI credentials, makes no API calls and never edits the calendar. There is no unattended review.
+
+## Privacy and updates
+
+The app requests no internet, location, contacts or calendar-write permission. There are no ad or analytics SDKs. Event titles and locations are used in memory and can appear in private notifications according to your device settings. The lock-screen public notification is generic. The operating system can forward notifications to connected devices.
+
+Rules, preferences and selected identifiers are in local storage excluded from backup. Before first unlock, only opaque alarm identifiers, timing, delivery status, snooze interval and vibration preference are available. Uninstalling or clearing app data removes choices. To keep them, install a newer APK with the same application ID and signer over the current installation.
+
+## Build and test
+
+Use JDK 17 or 21, the Android SDK with platform 36 and Build Tools 36.0.0, and the checked-in Gradle wrapper. Set `ANDROID_HOME` or use an ignored `local.properties`.
+
+```sh
+./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug assembleDebugAndroidTest assembleRelease
+```
+
+The debug app uses a separate package. The release variant is optimized and unsigned until signed locally. Keep signing keys and passwords outside the repository. Verify with `apksigner verify --verbose --print-certs` and review `apkanalyzer manifest permissions` before installation.
+
+Use only a disposable emulator for the instrumented suite. It creates a temporary local calendar with fictional events using test-only shell privileges and exercises real notifications and alarm playback. See [verification notes](docs/verification.md).

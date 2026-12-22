@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.marcinz.timetogo.alarm.Controller
 import io.github.marcinz.timetogo.alarm.ScreenState
+import io.github.marcinz.timetogo.core.Phase
 import io.github.marcinz.timetogo.core.TEST_ID
 import io.github.marcinz.timetogo.data.LOOKAHEAD
 
@@ -53,7 +54,7 @@ private fun Minutes(label: String, choices: List<Int>, current: Int, select: (In
 }
 
 @Composable
-fun SettingsPage(s: ScreenState, gate: (Gate) -> Unit) {
+fun SettingsPage(s: ScreenState, now: Long, gate: (Gate) -> Unit) {
     val c = LocalContext.current
     val a = s.access
     val p = s.prefs
@@ -63,6 +64,29 @@ fun SettingsPage(s: ScreenState, gate: (Gate) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall)
         s.warning?.let { Advisory(it) { Controller.refresh(c) } }
+        SheetCard {
+            Text("Alarm readiness", style = MaterialTheme.typography.titleLarge)
+            AccessLine("Notifications", a.notifications) { gate(Gate.ALERTS) }
+            AccessLine("Alarms & reminders", a.exact) { gate(Gate.ALARMS) }
+            AccessLine("Full-screen alarms", a.fullScreen) { gate(Gate.FULL_SCREEN) }
+            if (!a.alarmPopup) AccessLine("Alarm pop-ups", false) { gate(Gate.POPUP) }
+            if (p.prep > 0 && !a.preparation) AccessLine("Get ready reminders", false) { gate(Gate.PREP) }
+            AccessLine("Alarm volume", a.volume > 0) { gate(Gate.VOLUME) }
+            if (a.quiet) Advisory("A quiet mode is on. Check whether it allows alarms.") { gate(Gate.QUIET) }
+            Button(enabled = a.ready || test != null, onClick = {
+                if (test != null) Controller.cancelTest(c) else Controller.test(c)
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+                Text(if (test != null) "Cancel test" else "Test alarm in 15 seconds")
+            }
+            Detail(when {
+                test == null -> "Uses your phone’s alarm sound and volume. Works without calendar access."
+                !s.scheduled -> "Check alarm access to run a test."
+                test.active -> "Test alarm ringing."
+                test.phase == Phase.SNOOZED -> "Snoozed until " + c.clock(test.wakeAt)
+                else -> "Rings in " + ((test.wakeAt - now).coerceAtLeast(0) + 999) / 1000 +
+                    " seconds. Lock your phone to test the alarm screen."
+            })
+        }
         SheetCard {
             Text("Calendars", style = MaterialTheme.typography.titleLarge)
             if (!a.calendar) {
@@ -82,7 +106,7 @@ fun SettingsPage(s: ScreenState, gate: (Gate) -> Unit) {
                     }
                     if (enabled) {
                         Column(Modifier.padding(start = 17.dp)) {
-                            SwitchLine("Private calendar tags", "Only enable on a calendar you own and don’t share.",
+                            SwitchLine("Read #alarm tags", "For events you organize without guests. Anyone who can see or edit the description can also see or edit its tag.",
                                 calendar.key in p.privateTags) { enabledTags ->
                                 Controller.edit(c) { old ->
                                     old.copy(privateTags = if (enabledTags) old.privateTags + calendar.key
@@ -95,23 +119,6 @@ fun SettingsPage(s: ScreenState, gate: (Gate) -> Unit) {
                 }
             }
             if (a.calendar) TextButton(onClick = { gate(Gate.APP) }) { Text("Manage calendar permission") }
-        }
-        SheetCard {
-            Text("Alarm readiness", style = MaterialTheme.typography.titleLarge)
-            AccessLine("Notifications", a.notifications) { gate(Gate.ALERTS) }
-            AccessLine("Alarms & reminders", a.exact) { gate(Gate.ALARMS) }
-            AccessLine("Full-screen alarms", a.fullScreen) { gate(Gate.FULL_SCREEN) }
-            if (!a.alarmPopup) AccessLine("Alarm pop-ups", false) { gate(Gate.POPUP) }
-            if (p.prep > 0 && !a.preparation) AccessLine("Get ready reminders", false) { gate(Gate.PREP) }
-            AccessLine("Alarm volume", a.volume > 0) { gate(Gate.VOLUME) }
-            if (a.quiet) Advisory("A quiet mode is on. Check whether it allows alarms.") { gate(Gate.QUIET) }
-            Button(enabled = a.ready || test != null, onClick = {
-                if (test != null) Controller.cancelTest(c) else Controller.test(c)
-            }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-                Text(if (test != null) "Cancel test" else "Test alarm in 15 seconds")
-            }
-            Detail(if (test != null) "Lock the phone now to check the alarm screen." else
-                "Uses your phone’s alarm sound and volume. The test works without calendar access.")
         }
         SheetCard {
             Text("Timing & sound", style = MaterialTheme.typography.titleLarge)
@@ -136,13 +143,14 @@ fun SettingsPage(s: ScreenState, gate: (Gate) -> Unit) {
         SheetCard {
             Symbol(Icons.Rounded.Watch)
             Text("Pixel Watch", style = MaterialTheme.typography.titleLarge)
-            Detail("Allow Time to Go notifications in the Pixel Watch app. Run a test with the phone locked. Expand the watch notification for Snooze and Stop.")
+            Detail("The phone rings. A connected watch can give a brief notification vibration. Expand it for Snooze and Stop.")
+            Detail("Allow Time to Go notifications in the Pixel Watch app and test with the phone locked.")
             Detail("Swiping a notification away leaves the phone ringing. The phone works even if the watch disconnects.")
         }
         SheetCard {
             Symbol(Icons.Rounded.EventNote)
             Text("Calendar tags & ChatGPT", style = MaterialTheme.typography.titleLarge)
-            Detail("For your own unshared events without guests, put #alarm30 on a line by itself in the description. Replace 30 with 0–1440 minutes. Enable private tags above.")
+            Detail("Turn on Read #alarm tags for a trusted calendar. Put #alarm30 on its own line for a 30-minute lead, or use 0–1440 minutes. Descriptions follow calendar sharing settings. For a private choice, set the alarm on your phone.")
             Detail("Ask ChatGPT to suggest tags with your connected calendar. The prompt below contains no event data. Paste it in ChatGPT and review each suggestion.")
             OutlinedButton(onClick = {
                 c.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Review calendar", REVIEW))

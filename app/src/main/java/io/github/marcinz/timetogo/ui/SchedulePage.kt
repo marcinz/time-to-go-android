@@ -38,6 +38,7 @@ fun SchedulePage(s: ScreenState, now: Long, gate: (Gate) -> Unit, settings: () -
         }
     }
     val linked = s.access.calendar && s.calendars.any { it.key in s.prefs.selected }
+    val missing = remember(s.prefs, s.rows, now / MINUTE) { s.prefs.unmatched(s.rows, now) }
     val openAccess: () -> Unit = { if (s.access.calendar) settings() else gate(Gate.CALENDAR) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -89,6 +90,12 @@ fun SchedulePage(s: ScreenState, now: Long, gate: (Gate) -> Unit, settings: () -
                     }
                 }
             }
+        }
+        if (s.access.calendar && s.warning == null && missing.isNotEmpty()) item {
+            val first = missing.first()
+            val at = dayLabel(first.start, now) + " " + c.clock(first.start)
+            val count = if (missing.size == 1) "One saved choice has" else "${missing.size} saved choices have"
+            Advisory("$count no matching event ($at). If it was rebooked, check the new event below.")
         }
         if (!linked) {
             item {
@@ -160,6 +167,7 @@ private fun Hero(s: ScreenState, linked: Boolean, now: Long, openAccess: () -> U
                     Icon(Icons.Rounded.Alarm, null, tint = Mint, modifier = Modifier.size(19.dp))
                     val label = when {
                         t != null && !s.scheduled -> "Alarm paused"
+                        t?.test == true && t.phase == Phase.SNOOZED -> "Test snoozed until"
                         t?.test == true -> "Test alarm"
                         t?.phase == Phase.SNOOZED -> "Snoozed until"
                         t != null -> "Next departure"
@@ -185,10 +193,11 @@ private fun Hero(s: ScreenState, linked: Boolean, now: Long, openAccess: () -> U
                     } else Spacer(Modifier.height(22.dp))
                 } else {
                     val at = t.wakeAt.coerceAtLeast(now)
-                    Text(if (t.test) "In " + ((t.wakeAt - now).coerceAtLeast(0) + 999) / 1000 + " sec"
+                    Text(if (t.test && t.phase != Phase.SNOOZED) "In " + ((t.wakeAt - now).coerceAtLeast(0) + 999) / 1000 + " sec"
                         else c.clock(at), fontSize = 43.sp, lineHeight = 49.sp,
                         fontWeight = FontWeight.Medium, letterSpacing = (-1.3).sp)
-                    Text(if (t.test) "Your phone will ring" else dayLabel(at, now) + " · " + s.title(t),
+                    Text(if (t.test) if (s.scheduled) "Your phone will ring" else "Check alarm access"
+                        else dayLabel(at, now) + " · " + s.title(t),
                         style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(end = 60.dp))
                     if (slot != null) Text(slot.selection.reason + " · " + leadText(slot.selection.lead ?: 0),

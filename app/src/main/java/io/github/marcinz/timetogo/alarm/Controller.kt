@@ -97,6 +97,11 @@ object Controller {
                     checked = System.currentTimeMillis()
                     rows = snapshot.rows
                     calendars = snapshot.calendars
+                    val tracked = prefs.trackChoices(rows, checked)
+                    if (tracked != prefs) {
+                        store.save(tracked)
+                        prefs = tracked
+                    }
                     tickets = Schedule.reconcile(rows, tickets, checked, prefs.prep, rearm)
                 } catch (_: SecurityException) {
                     rows = emptyList()
@@ -144,12 +149,14 @@ object Controller {
         } else if (action == "test" || action == "cancelTest") {
             tickets = tickets.filterNot { it.test }
             if (action == "test" && access.ready) tickets += Schedule.test(now)
-        } else if (delivery && access.ready) {
+        }
+        if (access.ready) {
+            // A rescan can race the preparation broadcast. Claim it here before
+            // replacing the old system alarm. Only the exact LEAVE broadcast rings.
             tickets = tickets.map { t ->
                 when {
                     action == SystemAlarms.LEAVE && t.armed && t.wakeAt <= now -> t.ring(now)
-                    t.phase == Phase.WAITING && !t.shown && t.prepare in 1..now && t.due > now &&
-                        access.preparation -> t.copy(shown = true).also { prepAlerts += it }
+                    t.needsPreparation(now) && access.preparation -> t.copy(shown = true).also { prepAlerts += it }
                     else -> t
                 }
             }
@@ -172,14 +179,17 @@ object Controller {
         if (next.active.any { previous[it.token]?.active != true }) {
             val intent = Intent(c, RingService::class.java)
             try {
+                RingService.markStarting()
                 c.startForegroundService(intent)
             } catch (_: IllegalStateException) {
+                RingService.clearRequest()
                 // The OS may have withdrawn a background exemption. Keep actionable controls.
                 next.active.forEach { Alerts.ring(c, it, next) }
                 mutable.value = next.copy(warning = "Android blocked alarm playback. Check alarm access.")
             }
         }
-        if (unlocked && !offlineAction && !delivery && next.active.isNotEmpty() && !RingService.running && !restore) {
+        if (unlocked && !offlineAction && !delivery && next.active.isNotEmpty() &&
+            !RingService.running && !RingService.isStarting() && !restore) {
             // A recoverable process death may leave an in-progress alarm in the boot store.
             // Re-enter through AlarmManager so that Android grants the alarm firing exemption.
             val recovered = nextBoot.copy(tickets = tickets.map { t ->

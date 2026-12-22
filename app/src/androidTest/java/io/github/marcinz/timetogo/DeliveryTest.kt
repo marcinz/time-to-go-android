@@ -69,6 +69,18 @@ class DeliveryTest {
             assertEquals(0, card.flags and (Notification.FLAG_LOCAL_ONLY or Notification.FLAG_ONGOING_EVENT))
             assertEquals(Notification.CATEGORY_ALARM, card.category)
             assertNotNull(card.publicVersion)
+            assertEquals(Access.read(c).fullScreen, card.fullScreenIntent != null)
+            assertNotNull(card.contentIntent)
+            assertNull("Swiping away a card cannot send a stop command", card.deleteIntent)
+            assertEquals(Notification.VISIBILITY_PRIVATE, card.visibility)
+            val posted = nm.activeNotifications.single {
+                it.tag == first.token && it.notification.channelId == Alerts.DEPARTURES
+            }
+            nm.cancel(posted.tag, posted.id)
+            until("card dismissed") { notification() == null }
+            SystemClock.sleep(450)
+            assertTrue(current()?.active == true && RingService.running)
+            assertTrue(nm.activeNotifications.any { it.id == Alerts.FOREGROUND_ID })
             val snooze = card.actions.single { it.title.startsWith("Snooze") }.actionIntent
             val stop = card.actions.single { it.title == "Stop" }.actionIntent
             val pressedAt = System.currentTimeMillis()

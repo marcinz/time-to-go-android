@@ -14,6 +14,7 @@ class RingService : Service() {
     private val published = mutableSetOf<String>()
     private var ringtone: Ringtone? = null
     private var vibrating = false
+    private var focusHeld = false
     private var collecting = false
     private var wakeLock: PowerManager.WakeLock? = null
     private val audio by lazy { getSystemService(AudioManager::class.java) }
@@ -35,6 +36,7 @@ class RingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        clearRequest()
         val state = Controller.state.value
         val first = state.active.firstOrNull()
         if (first == null) {
@@ -77,7 +79,7 @@ class RingService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TimeToGo:alarm").apply { acquire(RING_LIMIT + 5000) }
         }
         if (ringtone == null) {
-            audio.requestAudioFocus(focus)
+            if (!focusHeld) focusHeld = audio.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
             val alarm = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
                 ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ringtone = runCatching {
@@ -104,7 +106,8 @@ class RingService : Service() {
         vibrating = false
         if (wakeLock?.isHeld == true) wakeLock?.release()
         wakeLock = null
-        audio.abandonAudioFocusRequest(focus)
+        if (focusHeld) audio.abandonAudioFocusRequest(focus)
+        focusHeld = false
     }
 
     override fun onDestroy() {
@@ -117,6 +120,11 @@ class RingService : Service() {
     override fun onBind(intent: Intent?) = null
 
     companion object {
+        @Volatile private var requestedAt: Long? = null
+        fun markStarting() { requestedAt = SystemClock.elapsedRealtime() }
+        fun clearRequest() { requestedAt = null }
+        fun isStarting() = requestedAt?.let { SystemClock.elapsedRealtime() - it in 0..5000L } == true
+
         @Volatile var running: Boolean = false
             private set
     }

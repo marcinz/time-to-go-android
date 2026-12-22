@@ -17,6 +17,23 @@ class CoreTest {
                      prep: Int = 10, p: Preferences = prefs) =
         Schedule.reconcile(listOf(Row(e, choice(e, p))), old, time, prep)
 
+    @Test fun unmatchedPrivateChoiceWarnsWithoutMovingToAReplacement() {
+        val saved = prefs.setChoice("one", 15).setChoice("weekly", 20)
+            .trackChoices(listOf(Row(event, choice())), now)
+        val replacement = event.copy(key = "new", series = null, title = "Other", description = "")
+        val changed = listOf(Row(replacement, choice(replacement, saved)))
+        assertNull(changed.single().selection.lead)
+        assertEquals(2, saved.unmatched(changed, now).size)
+        assertTrue(saved.copy(selected = emptySet()).unmatched(changed, now).isEmpty())
+        assertTrue(saved.unmatched(changed, start + 1).isEmpty())
+        val moved = event.copy(start = start + DAY)
+        val observed = listOf(Row(moved, choice(moved, saved)))
+        assertTrue(saved.unmatched(observed, now).isEmpty())
+        assertEquals(start + DAY, saved.trackChoices(observed, now).hints.getValue("one").start)
+        val expired = saved.trackChoices(emptyList(), start + 8 * DAY)
+        assertEquals(mapOf("weekly" to 20), expired.choices)
+        assertTrue(expired.setChoice("weekly", null).hints.isEmpty())
+    }
     @Test fun phoneWinsEvenWhenTagAndRuleWouldBeEarlier() {
         val p = prefs.setChoice("one", 15)
         assertEquals(start - 15 * MINUTE, choice(p = p).time(event))
@@ -96,6 +113,16 @@ class CoreTest {
         assertTrue(a.ring(a.due).active)
         assertEquals(0L, plan(prep = 0).single().prepare)
         assertEquals(a, plan(old = listOf(a)).single())
+    }
+    @Test fun rescanCanDeliverDuePreparationOnceButNeverBackfillsANewEvent() {
+        val t = plan().single()
+        assertFalse(t.needsPreparation(t.prepare - 1))
+        val due = plan(old = listOf(t), time = t.prepare + 1).single()
+        assertTrue(due.needsPreparation(t.prepare + 1))
+        assertFalse(due.copy(shown = true).needsPreparation(t.prepare + 2))
+        assertFalse(due.needsPreparation(t.prepare + MINUTE + 1))
+        assertFalse(plan(time = t.prepare + 1).single().needsPreparation(t.prepare + 1))
+        assertFalse(plan(prep = 0).single().needsPreparation(t.prepare))
     }
     @Test fun snoozeInvalidatesOldWatchButtons() {
         val a = plan().single()

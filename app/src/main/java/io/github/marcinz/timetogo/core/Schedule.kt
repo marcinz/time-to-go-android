@@ -26,6 +26,8 @@ data class Ticket(
     val armed get() = phase == Phase.WAITING || phase == Phase.SNOOZED
     val active get() = phase == Phase.RINGING
     fun nextPrep(now: Long) = prepare.takeIf { phase == Phase.WAITING && !shown && it > now }
+    fun needsPreparation(now: Long) =
+        phase == Phase.WAITING && !shown && prepare in 1..now && due > now && now - prepare <= ARRIVAL_GRACE
     fun maySnooze(now: Long, minutes: Int) = active && minutes > 0 && (test || now + minutes * MINUTE < start)
     fun stop() = copy(phase = Phase.DONE, ringingSince = 0)
     fun snooze(now: Long, minutes: Int): Ticket {
@@ -62,9 +64,9 @@ object Schedule {
                 prior?.phase == Phase.DONE -> prior.copy(start = e.start)
                 prior != null && prior.start == e.start && prior.due == due ->
                     if (prior.prepare == prep || prior.phase != Phase.WAITING) prior
-                    else prior.copy(prepare = prep, shown = false)
+                    else prior.copy(prepare = prep, shown = prep in 1..now)
                 e.start <= now -> continue
-                else -> Ticket(e.key, e.start, due, prep)
+                else -> Ticket(e.key, e.start, due, prep, shown = prep in 1..now)
             }
         }
         // Keep acknowledgments across short provider gaps. A rescan must not rearm a
