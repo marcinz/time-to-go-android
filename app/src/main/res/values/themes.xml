@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.TimeToGo" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#15634C</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <color name="surface">#F6F9F5</color>
+    <color name="pine">#104F3F</color>
+</resources>
