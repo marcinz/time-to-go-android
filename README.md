@@ -1,5 +1,7 @@
 # Time to Go
 
+[![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
+
 A departure alarm for selected events on Android 10 or newer. The phone rings at a fixed lead time. A connected Pixel Watch can show a brief notification with **Snooze** and **Stop**. The app can run offline and reads the calendars already synced to Android.
 
 ## Why I built this
@@ -79,6 +81,8 @@ tools/check-kotlin.sh
 ```
 
 [detekt](https://detekt.dev/) checks the app and test sources without compiling Android. The script downloads a pinned CLI from Maven Central, verifies its SHA-256 checksum before each run and caches it locally. It needs Bash, Java, curl and either `sha256sum` or `shasum`. The [configuration](detekt.yml) keeps the default checks and allows the standard capitalized names for Compose functions.
+
+The [GitHub check](.github/workflows/detekt.yml) runs `tools/check-kotlin.sh` on pushes and pull requests to `main` in the public upstream repository. It uses a standard Ubuntu runner with read-only access to the code. It does not build an APK or use signing secrets.
 
 The debug app uses a separate package. The release variant is optimized and unsigned until signed locally. Keep signing keys and passwords outside the repository. Verify with `apksigner verify --verbose --print-certs` and review `apkanalyzer manifest permissions` before installation.
 
