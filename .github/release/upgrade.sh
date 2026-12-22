@@ -42,12 +42,13 @@ else
 fi
 
 image='system-images;android-36;default;x86_64'
-echo no | avdmanager create avd --name TimeToGoCI --package "$image" --device pixel_8
+# Use the SDK's default profile. upgrade.py sets an explicit screen size and density.
+echo no | avdmanager create avd --name TimeToGoCI --package "$image"
 if adb devices | grep -q '^emulator-5588[[:space:]]'; then
     echo "Emulator port already in use" >&2
     exit 1
 fi
-emulator -avd TimeToGoCI -port 5588 -no-window -no-audio -no-boot-anim -no-snapshot \
+emulator -avd TimeToGoCI -port 5588 -memory 2048 -cores 2 -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader -no-metrics > "$work/emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
