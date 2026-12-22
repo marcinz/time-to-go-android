@@ -10,6 +10,8 @@ I built Time to Go with GPT-6.3 Astra because I needed it. I had an appointment 
 
 The obvious solution was to set an alarm. Anyway, I now maintain an Android app.
 
+I know there are alternatives on Google Play. I wanted something minimal that does exactly what I need and doesn’t even have permission to access the internet. My calendar app handles the syncing. This one handles the yelling.
+
 I’m sharing the source in case your calendar also thinks a polite little notification is enough. Test it on your phone before relying on it. Keep a backup alarm for anything you really can’t miss.
 
 <p>
