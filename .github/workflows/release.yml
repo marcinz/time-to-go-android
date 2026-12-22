@@ -1,0 +1,163 @@
+# SPDX-FileCopyrightText: 2026 Marcin Zalewski
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Release APK
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  build:
+    name: Test and build unsigned APK
+    if: >-
+      github.repository == 'marcinz/time-to-go-android' &&
+      github.event.repository.private == false &&
+      (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.inspect.outputs.digest }}
+    steps:
+      - name: Check out the selected commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check source and run tests with JDK 21
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          fi
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          tools/check-kotlin.sh
+          ./gradlew --no-daemon --no-build-cache --console=plain \
+            testDebugUnitTest testReleaseUnitTest lintDebug lintRelease assembleRelease
+      - name: Check package, version, source and permissions
+        id: inspect
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          version=$(apkanalyzer manifest version-name "$apk")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          test "$(apkanalyzer manifest application-id "$apk")" = io.github.marcinz.timetogo
+          test "$(apkanalyzer manifest debuggable "$apk")" = false
+          unzip -p "$apk" META-INF/version-control-info.textproto | grep -F "revision: \"$(git rev-parse HEAD)\""
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          apkanalyzer manifest permissions "$apk" > permissions.txt
+          cat permissions.txt
+          grep -Fxq android.permission.READ_CALENDAR permissions.txt
+          if grep -E '^android\.permission\.(INTERNET|WRITE_CALENDAR|.*LOCATION|.*CONTACTS)$' permissions.txt; then
+            echo "::error::Unexpected permission in the release manifest"
+            exit 1
+          fi
+          digest=$(sha256sum "$apk" | cut -d ' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Time to Go $version from $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Unsigned APK SHA-256 \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the unsigned APK
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-apk-${{ github.run_attempt }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  sign:
+    name: Sign approved release
+    needs: build
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: release
+    permissions: {}
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - name: Retrieve only this run's unsigned APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          digest-mismatch: error
+      - name: Check the approved input
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$EXPECTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          echo "$EXPECTED_SHA256  app-release-unsigned.apk" | sha256sum --check
+          echo "APK=Time-to-Go-${GITHUB_REF_NAME#v}.apk" >> "$GITHUB_ENV"
+      - name: Sign with Android Build Tools
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_data=$KEYSTORE_BASE64
+          pass=$KEYSTORE_PASSWORD
+          unset KEYSTORE_BASE64 KEYSTORE_PASSWORD
+          key=$(mktemp "$RUNNER_TEMP/time-to-go.XXXXXXXX")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$key_data" | base64 --decode > "$key"
+          unset key_data
+          printf '%s\n' "$pass" | "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$key" --ks-key-alias timetogo --ks-pass stdin --v4-signing-enabled false \
+            --out "$APK" app-release-unsigned.apk
+      - name: Verify the signature and write checksums
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/zipalign" -c -P 16 4 "$APK"
+          "$tools/apksigner" verify --verbose --print-certs "$APK" | tee certificate.txt
+          signer=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' certificate.txt)
+          test "$signer" = 5cd65d2cf28c348f6f93db51fd3ef43122cdf383fb38e75630c3d424bdd9bfe1
+          sha256sum "$APK" | tee SHA256SUMS
+      - name: Save the signed APK and checksums for testing
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-apk-${{ github.run_attempt }}
+          path: |
+            Time-to-Go-*.apk
+            SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  attest:
+    name: Attest the signed APK
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Retrieve this run's signed APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.sign.outputs.artifact }}
+          digest-mismatch: error
+      - name: Verify the contents
+        run: sha256sum --check SHA256SUMS
+      - name: Publish build provenance for the installable APK
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'Time-to-Go-*.apk'
+          create-storage-record: false

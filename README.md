@@ -21,6 +21,36 @@ I’m sharing the source in case your calendar also thinks a polite little notif
 
 *Screenshots use fictional events on an Android emulator.*
 
+## Install or update
+
+Download the `.apk` file under **Assets** on the [GitHub Releases page](https://github.com/marcinz/time-to-go-android/releases). Pre-releases are for testing. The source archives are for building the app yourself.
+
+On Android, open the APK. If prompted, allow installs from the app you used to open it. You can turn that permission off afterward. To keep your existing rules and choices, choose **Update**. If Android refuses the update, leave the old installation in place. Uninstalling erases your settings.
+
+The release package is `io.github.marcinz.timetogo`. Its signing certificate has this SHA-256 fingerprint.
+
+```text
+5cd65d2cf28c348f6f93db51fd3ef43122cdf383fb38e75630c3d424bdd9bfe1
+```
+
+The app never checks for updates. Visit Releases when you want a newer version.
+
+### Verify a download
+
+For a GitHub Actions build, download the APK and `SHA256SUMS` into one directory. On Linux, use Android Build Tools and the [GitHub CLI](https://cli.github.com/) to check the file, the Android signer and the GitHub build record. Replace `0.1.2` with the release version.
+
+```sh
+version=0.1.2
+apk="Time-to-Go-$version.apk"
+sha256sum --check SHA256SUMS
+apksigner verify --verbose --print-certs "$apk"
+gh attestation verify "$apk" --repo marcinz/time-to-go-android \
+  --signer-workflow marcinz/time-to-go-android/.github/workflows/release.yml \
+  --source-ref "refs/tags/v$version" --deny-self-hosted-runners
+```
+
+Compare the certificate SHA-256 digest with the fingerprint above. The [attestation](https://github.com/marcinz/time-to-go-android/attestations) ties those exact APK bytes to a workflow run and a source commit. You can review the workflow at that commit and [compare a clean rebuild](docs/releases.md).
+
 ## Set up
 
 1. Open **Settings** in Time to Go. Allow notifications and **Alarms & reminders**. Check **Full-screen alarms** and **Alarm volume**. A quiet mode or a muted alarm volume can silence playback.
@@ -86,7 +116,9 @@ tools/check-kotlin.sh
 
 The [GitHub check](.github/workflows/detekt.yml) runs `tools/check-kotlin.sh` on pushes and pull requests to `main` in the public upstream repository. It uses a standard Ubuntu runner with read-only access to the code. It does not build an APK or use signing secrets.
 
-The debug app uses a separate package. The release variant is optimized and unsigned until signed locally. Keep signing keys and passwords outside the repository. Verify with `apksigner verify --verbose --print-certs` and review `apkanalyzer manifest permissions` before installation.
+The debug app uses a separate package. The release build produces an optimized unsigned APK. Keep signing keys and passwords out of source control.
+
+The [release workflow](.github/workflows/release.yml) builds and tests the tagged source on GitHub. Signing requires the maintainer’s approval. A separate job records the signed APK’s provenance. Publication follows an upgrade test. See [release checks](docs/releases.md).
 
 Use only a disposable emulator for the instrumented suite. It creates a temporary local calendar with fictional events using test-only shell privileges and exercises real notifications and alarm playback. See [verification notes](docs/verification.md).
 

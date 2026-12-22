@@ -1,5 +1,12 @@
 # Changes
 
+## 0.1.2 · version code 3 · pre-release
+
+- Targets Android 17 while retaining support for Android 10 and newer.
+- Handles malformed, excessively long alarm tags and clarifies which choice takes priority. Check the effective time after editing a tag.
+- Simplifies calendar refresh and alarm scheduling. Adds tests for zero-minute alarms, preparation reminders and conflicting choices.
+- Adds an approval step for release signing and a way to verify the downloaded APK against the GitHub build.
+
 ## 0.1.1 · version code 2
 
 - Preserves existing calendars, tag settings, rules, private choices and pending alarms during an in-place update.
