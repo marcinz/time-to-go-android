@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marcin Zalewski
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 # Use only on a disposable Android 13+ emulator with an empty test calendar.
 set -euo pipefail
 cd "$(dirname "$0")/.."

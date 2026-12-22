@@ -2,6 +2,12 @@
 
 A departure alarm for selected events on Android 10 or newer. The phone rings at a fixed lead time. A connected Pixel Watch can show a brief notification with **Snooze** and **Stop**. The app can run offline and reads the calendars already synced to Android.
 
+## Why I built this
+
+I built Time to Go with GPT-6.3 Astra because I needed it. I had an appointment right there on my calendar and still managed to forget to leave.
+
+The obvious solution was to set an alarm. Anyway, I now maintain an Android app.
+
 ## Set up
 
 1. Open **Settings** in Time to Go. Allow notifications and **Alarms & reminders**. Check **Full-screen alarms** and **Alarm volume**. A quiet mode or a muted alarm volume can silence playback.
@@ -64,3 +70,11 @@ Use JDK 17 or 21, the Android SDK with platform 36 and Build Tools 36.0.0, and t
 The debug app uses a separate package. The release variant is optimized and unsigned until signed locally. Keep signing keys and passwords outside the repository. Verify with `apksigner verify --verbose --print-certs` and review `apkanalyzer manifest permissions` before installation.
 
 Use only a disposable emulator for the instrumented suite. It creates a temporary local calendar with fictional events using test-only shell privileges and exercises real notifications and alarm playback. See [verification notes](docs/verification.md).
+
+## License
+
+Copyright © 2026 Marcin Zalewski
+
+Time to Go is free software. You can redistribute it and modify it under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 or, at your option, any later version (`GPL-3.0-or-later`). This applies to the original code, tests, artwork and documentation in this repository. Time to Go comes with no warranty, including any implied warranty of merchantability or fitness for a particular purpose.
+
+The Gradle Wrapper files (`gradlew`, `gradlew.bat` and `gradle/wrapper/`) retain their upstream [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Third-party dependencies retain their respective licenses.

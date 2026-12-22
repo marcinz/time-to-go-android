@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Marcin Zalewski
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package io.github.marcinz.timetogo.alarm
 
 import android.Manifest
