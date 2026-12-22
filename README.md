@@ -1,8 +1,8 @@
 # Time to Go
 
-[![Download APK · 0.1.2 pre-release](docs/download-apk.svg)](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.2/Time-to-Go-0.1.2.apk) [![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
+[![Download APK from GitHub Releases](docs/download-apk.svg)](https://github.com/marcinz/time-to-go-android/releases) [![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
 
-[Install or update](#install-or-update) · [Release notes and checksums](https://github.com/marcinz/time-to-go-android/releases/tag/v0.1.2)
+[Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.2](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.2/Time-to-Go-0.1.2.apk)
 
 A departure alarm for selected events on Android 10 or newer. The phone rings at a fixed lead time. A connected Pixel Watch can show a brief notification with **Snooze** and **Stop**. The app can run offline and reads the calendars already synced to Android.
 
@@ -25,7 +25,7 @@ I’m sharing the source in case your calendar also thinks a polite little notif
 
 ## Install or update
 
-Download the `.apk` file under **Assets** on the [GitHub Releases page](https://github.com/marcinz/time-to-go-android/releases). Pre-releases are for testing. The source archives are for building the app yourself.
+On [GitHub Releases](https://github.com/marcinz/time-to-go-android/releases), open **Assets** under the newest release and download the file ending in `.apk`. Pre-releases are for testing. The source archives are for building the app yourself.
 
 On Android, open the APK. If prompted, allow installs from the app you used to open it. You can turn that permission off afterward. To keep your existing rules and choices, choose **Update**. If Android refuses the update, leave the old installation in place. Uninstalling erases your settings.
 
@@ -112,7 +112,7 @@ Use JDK 17 or 21, Android SDK Platform 37.0, Build Tools 36.0.0 and the checked-
 
 ```sh
 ./gradlew testDebugUnitTest testReleaseUnitTest lintDebug lintRelease
-./gradlew assembleDebug assembleDebugAndroidTest assembleRelease
+./gradlew assembleDebug assembleDebugAndroidTest assembleRelease bundleRelease
 tools/check-kotlin.sh
 ```
 
@@ -120,9 +120,9 @@ tools/check-kotlin.sh
 
 The [GitHub check](.github/workflows/detekt.yml) runs `tools/check-kotlin.sh` on pushes and pull requests to `main` in the public upstream repository. It uses a standard Ubuntu runner with read-only access to the code. It does not build an APK or use signing secrets.
 
-The debug app uses a separate package. The release build produces an optimized unsigned APK. Keep signing keys and passwords out of source control.
+The debug app uses a separate package. The release build produces an optimized unsigned APK and Android App Bundle. Keep signing keys and passwords out of source control.
 
-The [release workflow](.github/workflows/release.yml) builds and tests the tagged source on GitHub. Signing requires the maintainer’s approval. A separate job records the signed APK’s provenance. Publication follows an upgrade test. See [release checks](docs/releases.md).
+The [release workflow](.github/workflows/release.yml) checks that the APK and bundle contain the same app bytecode. After maintainer approval, it signs both, saves a closed Alpha draft on Google Play and publishes a GitHub pre-release after an emulator upgrade test and APK attestation. Play rollout is manual. See [release checks](docs/releases.md).
 
 Use only a disposable emulator for the instrumented suite. It creates a temporary local calendar with fictional events using test-only shell privileges and exercises real notifications and alarm playback. See [verification notes](docs/verification.md).
 
