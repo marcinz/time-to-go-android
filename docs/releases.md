@@ -24,6 +24,7 @@ Compare the commit and unsigned digest with the corresponding [workflow run](htt
 4. A fresh GitHub-hosted runner receives the unsigned artifact by ID and checks its digest. Only the signing step receives the PKCS#12 keystore and password. The job uses the SDK’s `apksigner`, checks the certificate against the existing Android identity, and uploads the APK and checksum file. A third job attests the APK. None of these jobs can publish a release.
 5. Download the signed artifact, verify it, and install it over the previous version on a disposable emulator. Check a saved rule, a tagged event, permissions, the next system alarm and locked-screen playback. Keep the previous installation if Android refuses the update.
 6. Publish those same tested bytes and `SHA256SUMS` on the matching GitHub release. Include the source link and test limits. Verify the public download again. Actions artifacts expire after 14 days. Release assets remain available separately.
+7. Update the [README](../README.md) download link, its alt text, the [button](download-apk.svg) and the release notes link together. While signed out, check that the button downloads the tested APK.
 
 ## Signing setup
 

@@ -1,6 +1,8 @@
 # Time to Go
 
-[![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
+[![Download APK · 0.1.2 pre-release](docs/download-apk.svg)](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.2/Time-to-Go-0.1.2.apk) [![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
+
+[Install or update](#install-or-update) · [Release notes and checksums](https://github.com/marcinz/time-to-go-android/releases/tag/v0.1.2)
 
 A departure alarm for selected events on Android 10 or newer. The phone rings at a fixed lead time. A connected Pixel Watch can show a brief notification with **Snooze** and **Stop**. The app can run offline and reads the calendars already synced to Android.
 
