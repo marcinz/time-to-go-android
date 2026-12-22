@@ -15,5 +15,12 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
+// CodeQL needs to observe the Kotlin compiler, even on workflow-only changes.
+if (providers.environmentVariable("CODEQL_ACTION_INIT_HAS_RUN").orNull == "true") {
+    buildCache {
+        local { isEnabled = false }
+    }
+}
+
 rootProject.name = "TimeToGo"
 include(":app")
