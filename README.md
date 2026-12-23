@@ -10,7 +10,7 @@ A departure alarm for selected events on Android 10 or newer. The phone rings at
   <a href="#google-play-closed-test"><img src="docs/join-alpha.svg" align="middle" height="44" alt="Join the alpha test — Volunteer on Google Play"></a>
 </p>
 
-Anyone can download the APK without signing up. Google Play is currently in closed testing.
+If Google Play shows **Install** or **Update**, tap it. If the listing is unavailable, you can [install the APK](#github-apk) without signing up. **Joining the alpha test is optional.**
 
 [Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.2](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.2/Time-to-Go-0.1.2.apk)
 
@@ -35,10 +35,10 @@ I’m sharing the source in case your calendar also thinks a polite little notif
 
 ### Google Play closed test
 
-**Testing is voluntary.** You can [install the GitHub APK](#github-apk) without joining anything. Google Play access is currently limited to volunteers in the closed test. Use the **same Google account** for all three steps.
+**Testing is voluntary.** Already installed Time to Go? You can still volunteer. The test page in step 2 tells you whether you’re enrolled. Use the **same Google account** for the group, the test page and the Play Store.
 
 1. Open [Time to Go Android Testers](https://groups.google.com/g/time-to-go-android-testers) and choose **Join group**. Already a member? Go straight to step 2.
-2. Open the [Google Play test page](https://play.google.com/apps/testing/io.github.marcinz.timetogo) and tap **Become a tester**, even if you already installed the app. Check that the page confirms you’re a tester.
+2. Open the [Google Play test page](https://play.google.com/apps/testing/io.github.marcinz.timetogo). If it already says you’re a tester, you’re all set. Otherwise, tap **Become a tester** and check for confirmation.
 3. Open [Time to Go in the Play Store](https://play.google.com/store/apps/details?id=io.github.marcinz.timetogo) and tap **Install**, **Update** or **Open**. There’s no need to reinstall.
 
 **Can’t open the group?** Send a blank email to <time-to-go-android-testers+subscribe@googlegroups.com> from your Play account and follow Google’s confirmation instructions. Then return to step 2. If Play says “App not available,” tap your profile picture and check that you’re using the account that joined the group.
