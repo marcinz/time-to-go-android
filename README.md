@@ -1,10 +1,18 @@
 # Time to Go
 
-[![Download APK from GitHub Releases](docs/download-apk.svg)](https://github.com/marcinz/time-to-go-android/releases) [![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
-
-[Volunteer on Google Play](#google-play-closed-test) · [Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.2](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.2/Time-to-Go-0.1.2.apk)
+[![detekt](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml/badge.svg?branch=main)](https://github.com/marcinz/time-to-go-android/actions/workflows/detekt.yml)
 
 A departure alarm for selected events on Android 10 or newer. The phone rings at a fixed lead time. A connected Pixel Watch can show a brief notification with **Snooze** and **Stop**. The app can run offline and reads the calendars already synced to Android.
+
+<p>
+  <a href="https://github.com/marcinz/time-to-go-android/releases"><img src="docs/download-apk.svg" align="middle" height="44" alt="Download APK from GitHub Releases"></a>
+  <a href="https://play.google.com/store/apps/details?id=io.github.marcinz.timetogo"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" align="middle" height="66" alt="Get it on Google Play"></a>
+  <a href="#google-play-closed-test"><img src="docs/join-alpha.svg" align="middle" height="44" alt="Join the alpha test — Volunteer on Google Play"></a>
+</p>
+
+Anyone can download the APK without signing up. Google Play is currently in closed testing.
+
+[Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.2](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.2/Time-to-Go-0.1.2.apk)
 
 ## Why I built this
 
@@ -151,3 +159,5 @@ Copyright © 2026 Marcin Zalewski
 Time to Go is free software. You can redistribute it and modify it under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 or, at your option, any later version (`GPL-3.0-or-later`). This applies to the original code, tests, artwork and documentation in this repository. Time to Go comes with no warranty, including any implied warranty of merchantability or fitness for a particular purpose.
 
 The Gradle Wrapper files (`gradlew`, `gradlew.bat` and `gradle/wrapper/`) retain their upstream [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Third-party dependencies retain their respective licenses.
+
+Google Play and the Google Play logo are trademarks of Google LLC.
