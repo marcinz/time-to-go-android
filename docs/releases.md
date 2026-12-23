@@ -38,7 +38,7 @@ A separate Android 16 emulator installs the previous public APK, schedules a tag
 Use a fresh Git checkout so Android Gradle Plugin includes the same commit ID. Use Linux, JDK 21, Android SDK Platform 37.0 and Build Tools 36.0.0. Set `ANDROID_HOME` to your SDK directory and select the release tag.
 
 ```sh
-git clone --branch v0.1.2 --depth 1 https://github.com/marcinz/time-to-go-android.git
+git clone --branch v0.1.4 --depth 1 https://github.com/marcinz/time-to-go-android.git
 cd time-to-go-android
 git rev-parse HEAD
 ./gradlew --no-daemon --no-build-cache :app:assembleRelease
