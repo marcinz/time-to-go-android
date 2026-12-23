@@ -87,7 +87,7 @@ fun MinuteEditor(value: String, change: (String) -> Unit) {
 }
 
 @Composable
-fun EventEditor(s: ScreenState, row: Appointment, close: () -> Unit) {
+fun EventEditor(s: ScreenState, row: Appointment, finishSetup: () -> Unit, close: () -> Unit) {
     val c = LocalContext.current
     val e = row.event
     val t = s.boot.tickets.firstOrNull { it.key == e.key }
@@ -120,18 +120,28 @@ fun EventEditor(s: ScreenState, row: Appointment, close: () -> Unit) {
         CurrentChoice(row.selection)
         MinuteEditor(minutes) { minutes = it }
         val lead = minutes.validLead()
-        if (lead != null) DeparturePreview(e.start - lead * MINUTE, s.prefs.prep, all)
-        val label = when {
-            all -> "Set series alarm"
-            t?.phase == Phase.DONE -> "Set alarm again"
-            else -> "Set alarm"
-        }
-        Button(onClick = { save(lead) }, enabled = lead != null,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text(label)
+        if (lead != null) DeparturePreview(e.start - lead * MINUTE, s.prefs.prep, all, s.access.ready)
+        val label = alarmLabel(all, t?.phase)
+        SaveAlarmButton(label, lead != null, !s.access.ready) {
+            save(lead)
+            finishSetup()
         }
         ChoiceActions(manual, all, series != null, ::save)
         Detail("Private to this phone. Clearing a setting restores any lower-priority choice.")
+    }
+}
+
+private fun alarmLabel(all: Boolean, phase: Phase?) = when {
+    all -> "Set series alarm"
+    phase == Phase.DONE -> "Set alarm again"
+    else -> "Set alarm"
+}
+
+@Composable
+internal fun SaveAlarmButton(label: String, enabled: Boolean, needsSetup: Boolean, save: () -> Unit) {
+    if (needsSetup) Advisory("Your choice will be saved. Alarms won’t ring until you finish setup.")
+    Button(onClick = save, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
+        Text(if (needsSetup) "Save and finish setup" else label)
     }
 }
 
@@ -147,11 +157,12 @@ private fun CurrentChoice(choice: Selection) {
 }
 
 @Composable
-private fun DeparturePreview(departure: Long, prep: Int, all: Boolean) {
+private fun DeparturePreview(departure: Long, prep: Int, all: Boolean, ready: Boolean) {
     val context = LocalContext.current
     val now = System.currentTimeMillis()
     if (departure <= now && !all) {
-        Advisory("The departure time has passed. Setting this alarm will ring now.")
+        Advisory(if (ready) "The departure time has passed. Setting this alarm will ring now."
+            else "The departure time has passed. This alarm may ring as soon as you finish setup.")
     } else {
         Text("Leave " + dayLabel(departure).lowercase() + " at " + context.clock(departure),
             color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)

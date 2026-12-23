@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.marcinz.timetogo.alarm.Alerts
 import io.github.marcinz.timetogo.alarm.Controller
+import io.github.marcinz.timetogo.alarm.SystemAlarms
 import io.github.marcinz.timetogo.core.DAY
 import io.github.marcinz.timetogo.core.Field
 import io.github.marcinz.timetogo.core.MINUTE
@@ -126,6 +127,34 @@ class CalendarProviderTest {
         Controller.refresh(app, finished = { ready.countDown() })
         assertTrue(ready.await(10, TimeUnit.SECONDS))
         assertNull(Controller.state.value.warning)
+    }
+
+    @Test fun missingAlarmAccessCancelsTheTriggerButKeepsTheSavedChoice() {
+        val store = LocalStore(app)
+        val original = store.readPreferences()
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        add()
+        val key = rows().single().event.key
+        val due = start - 15 * MINUTE
+        try {
+            Controller.edit(app) { p.setChoice(key, 15) }
+            settle()
+            val access = Controller.state.value.access
+            assertTrue(access.ready)
+            // Simulate each denial without revoking permissions from the running test process.
+            for (blocked in listOf(access.copy(appNotifications = false), access.copy(departureChannel = false),
+                access.copy(exact = false))) {
+                assertEquals(due, alarms.nextAlarmClock.triggerTime)
+                assertFalse(SystemAlarms.replace(app, store.readBoot().tickets, blocked, now))
+                assertNotEquals(app.packageName, alarms.nextAlarmClock?.showIntent?.creatorPackage)
+                assertEquals(15, store.readPreferences().choices[key])
+                settle()
+                assertEquals(due, alarms.nextAlarmClock.triggerTime)
+            }
+        } finally {
+            Controller.edit(app) { original }
+            settle()
+        }
     }
 
     @Test fun preparationDismissalAndCalendarChangesReachAlarmManager() {

@@ -3,12 +3,16 @@
 
 package io.github.marcinz.timetogo.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddAlarm
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.AlarmOff
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Repeat
@@ -40,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.marcinz.timetogo.alarm.Controller
@@ -53,7 +61,6 @@ import io.github.marcinz.timetogo.data.LOOKAHEAD
 
 @Composable
 fun SchedulePage(s: ScreenState, now: Long, gate: (Gate) -> Unit, settings: () -> Unit) {
-    val c = LocalContext.current
     var focused by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(false) }
@@ -61,19 +68,13 @@ fun SchedulePage(s: ScreenState, now: Long, gate: (Gate) -> Unit, settings: () -
     val rows = remember(s.rows, byId, query, filter, now / MINUTE) {
         s.rows.filter { it.event.start > now && it.matchesFilter(query, filter, byId[it.event.key]) }
     }
-    val linked = s.access.calendar && s.calendars.any { it.key in s.prefs.selected }
-    val openAccess: () -> Unit = { if (s.access.calendar) settings() else gate(Gate.CALENDAR) }
+    val linked = s.linked
+    val finishSetup = rememberFinishSetup(s.access, gate)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(s.active, key = { "ring-" + it.token }) { t -> RingingCard(s, t, now) }
         item {
-            Hero(s, linked, now, openAccess) { ticket ->
-                when {
-                    ticket.test -> Controller.cancelTest(c)
-                    s.find(ticket.key) != null -> focused = ticket.key
-                    else -> settings()
-                }
-            }
+            ScheduleHeader(s, now, gate, settings) { focused = it }
         }
         item {
             val showStatus = linked || s.next != null
@@ -89,17 +90,41 @@ fun SchedulePage(s: ScreenState, now: Long, gate: (Gate) -> Unit, settings: () -
                     Label(dayLabel(daily.first().event.start, now), Modifier.padding(start = 5.dp))
                 }
                 items(daily, key = { it.event.key }) { row ->
-                    EventTile(row, byId[row.event.key], s.scheduled) { focused = row.event.key }
+                    EventTile(row, byId[row.event.key], s.scheduled, finishSetup.takeUnless { s.access.ready }) {
+                        focused = row.event.key
+                    }
                 }
             }
         }
     }
     focused?.let { id ->
         val row = s.find(id)
-        if (row != null) EventEditor(s, row) { focused = null }
+        if (row != null) EventEditor(s, row, finishSetup) { focused = null }
         else LaunchedEffect(id) { focused = null }
     }
 }
+
+@Composable
+private fun ScheduleHeader(s: ScreenState, now: Long, gate: (Gate) -> Unit,
+                           settings: () -> Unit, edit: (String) -> Unit) {
+    val c = LocalContext.current
+    val next = s.next
+    if (!s.access.ready && (s.linked || next != null)) {
+        val summary = next?.let { s.title(it) + " · " + dayLabel(it.wakeAt, now) + " " + c.clock(it.wakeAt) }
+        AlarmSetupCard(s.access, gate, summary)
+    } else {
+        val openAccess: () -> Unit = { if (s.access.calendar) settings() else gate(Gate.CALENDAR) }
+        Hero(s, s.linked, now, openAccess) { ticket ->
+            when {
+                ticket.test -> Controller.cancelTest(c)
+                s.find(ticket.key) != null -> edit(ticket.key)
+                else -> settings()
+            }
+        }
+    }
+}
+
+private val ScreenState.linked get() = access.calendar && calendars.any { it.key in prefs.selected }
 
 private fun Appointment.matchesFilter(query: String, alarmsOnly: Boolean, ticket: Ticket?): Boolean {
     if (alarmsOnly && ticket?.armed != true && ticket?.active != true) return false
@@ -138,7 +163,7 @@ private fun EventFilters(query: String, filter: Boolean, search: (String) -> Uni
         if (searching) OutlinedTextField(query, search, singleLine = true,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
             placeholder = { Text("Search title or location") })
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FilterChip(selected = !filter, onClick = { select(false) }, label = { Text("All events") })
             FilterChip(selected = filter, onClick = { select(true) }, label = { Text("Alarms only") },
                 leadingIcon = { Icon(Icons.Rounded.Alarm, null, Modifier.size(18.dp)) })
@@ -161,28 +186,41 @@ private fun EmptyEvents(query: String, filter: Boolean) {
 }
 
 @Composable
-private fun EventTile(row: Appointment, ticket: Ticket?, scheduled: Boolean, open: () -> Unit) {
-    val c = LocalContext.current
-    val e = row.event
+private fun EventTile(row: Appointment, ticket: Ticket?, scheduled: Boolean,
+                      finishSetup: (() -> Unit)?, open: () -> Unit) {
+    val armed = ticket?.takeIf { it.armed }
     Surface(onClick = open, color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Label(c.clock(e.start))
-                    if (e.series != null) Icon(Icons.Rounded.Repeat, "Recurring", Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        BoxWithConstraints(Modifier.padding(16.dp)) {
+            if (armed != null && maxWidth < 264.dp * LocalDensity.current.fontScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    EventDetails(row, ticket)
+                    AlarmChip(armed, scheduled, finishSetup)
                 }
-                Text(e.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium)
-                if (e.location.isNotBlank()) Text(e.location, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                eventStatus(row, ticket)?.let { Detail(it) }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    EventDetails(row, ticket, Modifier.weight(1f))
+                    AlarmChip(armed, scheduled, finishSetup)
+                }
             }
-            AlarmChip(ticket?.takeIf { it.armed }, scheduled)
         }
+    }
+}
+
+@Composable
+private fun EventDetails(row: Appointment, ticket: Ticket?, modifier: Modifier = Modifier) {
+    val e = row.event
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Label(LocalContext.current.clock(e.start))
+            if (e.series != null) Icon(Icons.Rounded.Repeat, "Recurring", Modifier.size(15.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(e.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+        if (e.location.isNotBlank()) Text(e.location, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        eventStatus(row, ticket)?.let { Detail(it) }
     }
 }
 
@@ -196,19 +234,32 @@ private fun eventStatus(row: Appointment, ticket: Ticket?) = when {
 }
 
 @Composable
-private fun AlarmChip(ticket: Ticket?, scheduled: Boolean) {
+private fun AlarmChip(ticket: Ticket?, scheduled: Boolean, finishSetup: (() -> Unit)?) {
     val c = LocalContext.current
-    val enabled = ticket != null
+    val blocked = ticket != null && !scheduled
     val colors = MaterialTheme.colorScheme
+    val fix = finishSetup.takeIf { blocked }
+    val (background, content) = when {
+        blocked -> colors.tertiaryContainer to colors.onTertiaryContainer
+        ticket != null -> colors.primaryContainer to colors.onPrimaryContainer
+        else -> colors.surfaceVariant to colors.onSurfaceVariant
+    }
     Surface(shape = RoundedCornerShape(18.dp),
-        color = if (enabled) colors.primaryContainer else colors.surfaceVariant,
-        contentColor = if (enabled) colors.onPrimaryContainer else colors.onSurfaceVariant) {
-        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically,
+        color = background, contentColor = content) {
+        val action = if (fix == null) Modifier else Modifier
+            .clickable(onClickLabel = "Finish alarm setup", role = Role.Button, onClick = fix)
+            .heightIn(min = 48.dp)
+        Row(action.padding(11.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(if (enabled) Icons.Rounded.Alarm else Icons.Rounded.AddAlarm,
-                if (enabled) "Departure" else "Set alarm", Modifier.size(19.dp))
-            if (ticket != null) Text(if (scheduled) c.clock(ticket.wakeAt) else "Paused",
+            val icon = when {
+                blocked -> Icons.Rounded.AlarmOff
+                ticket != null -> Icons.Rounded.Alarm
+                else -> Icons.Rounded.AddAlarm
+            }
+            Icon(icon, if (ticket != null) "Departure" else "Set alarm", Modifier.size(19.dp))
+            if (ticket != null) Text(if (scheduled) c.clock(ticket.wakeAt) else "Won’t ring",
                 style = MaterialTheme.typography.labelLarge)
+            if (fix != null) Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp))
         }
     }
 }

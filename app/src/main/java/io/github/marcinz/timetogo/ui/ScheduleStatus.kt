@@ -48,7 +48,7 @@ internal fun ScheduleStatus(s: ScreenState, now: Long, showStatus: Boolean, test
     val missing = remember(s.prefs, s.rows, now / MINUTE) { s.prefs.unmatched(s.rows, now) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         s.warning?.let { warning -> Advisory(warning) { Controller.refresh(c) } }
-        if (showStatus) AlarmReadinessLine(s, now, testing, gate)
+        if (showStatus && s.access.ready) AlarmReadinessLine(s, now, testing, gate)
         if (s.access.calendar && s.warning == null && missing.isNotEmpty()) {
             val first = missing.first()
             val at = dayLabel(first.start, now) + " " + c.clock(first.start)
@@ -62,12 +62,8 @@ internal fun ScheduleStatus(s: ScreenState, now: Long, showStatus: Boolean, test
 private fun AlarmReadinessLine(s: ScreenState, now: Long, testing: Boolean, gate: (Gate) -> Unit) {
     val a = s.access
     when {
-        !a.notifications -> Advisory("Alarms paused. Allow notifications and the Time to leave channel.") {
-            gate(Gate.ALERTS)
-        }
-        !a.exact -> Advisory("Alarms paused. Allow Alarms & reminders for exact timing.") { gate(Gate.ALARMS) }
         a.volume == 0 -> Advisory("Alarm volume is zero. Turn it up to hear departures.") { gate(Gate.VOLUME) }
-        !a.alarmPopup -> Advisory("Allow pop-ups on Time to leave to see alarm controls.") { gate(Gate.POPUP) }
+        !a.alarmPopup -> Advisory("Allow pop-ups on Time to leave to see alarm controls.") { gate(Gate.DEPARTURES) }
         !a.fullScreen -> Advisory("Allow full-screen alarms to see controls on the lock screen.") {
             gate(Gate.FULL_SCREEN)
         }

@@ -105,7 +105,7 @@ fun Home(s: ScreenState) {
                 when {
                     !s.loaded -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     tab == Tab.EVENTS -> SchedulePage(s, now, gate) { tab = Tab.SETTINGS }
-                    tab == Tab.RULES -> RulesPage(s) { tab = Tab.SETTINGS }
+                    tab == Tab.RULES -> RulesPage(s, gate) { tab = Tab.SETTINGS }
                     else -> SettingsPage(s, now, gate)
                 }
             }

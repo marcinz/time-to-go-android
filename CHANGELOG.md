@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.4 · version code 5 · closed Alpha
+
+- If an alarm can’t ring because a permission is off, the schedule now shows what to turn on. Tap “Won’t ring” on an event to finish setup.
+- When you save an alarm or enable a rule, Time to Go walks you through any missing permissions. You can finish later without losing your choices.
+- Settings separates required permissions from sound and lock-screen options. No new permissions.
+
 ## 0.1.3 · version code 4 · closed Alpha
 
 - Explains how calendar access keeps alarms up to date in the background before Android asks for permission.

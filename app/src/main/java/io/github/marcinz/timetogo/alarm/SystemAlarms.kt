@@ -20,13 +20,15 @@ import io.github.marcinz.timetogo.core.Ticket
 data class Access(
     val calendar: Boolean = false,
     val exact: Boolean = false,
-    val notifications: Boolean = false,
+    val appNotifications: Boolean = false,
+    val departureChannel: Boolean = true,
     val fullScreen: Boolean = false,
     val volume: Int = 0,
     val quiet: Boolean = false,
     val preparation: Boolean = false,
     val alarmPopup: Boolean = false
 ) {
+    val notifications get() = appNotifications && departureChannel
     val ready get() = exact && notifications
     companion object {
         fun read(c: Context): Access {
@@ -35,16 +37,19 @@ data class Access(
                 nm.getNotificationChannel(id)?.importance ?: NotificationManager.IMPORTANCE_DEFAULT
             val alarm = importance(Alerts.DEPARTURES)
             return Access(
-                c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED,
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                calendar = c.checkSelfPermission(Manifest.permission.READ_CALENDAR) ==
+                    PackageManager.PERMISSION_GRANTED,
+                exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                     c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
-                nm.areNotificationsEnabled() && alarm != NotificationManager.IMPORTANCE_NONE,
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || nm.canUseFullScreenIntent(),
-                c.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM),
-                nm.currentInterruptionFilter !in setOf(NotificationManager.INTERRUPTION_FILTER_ALL,
+                appNotifications = nm.areNotificationsEnabled(),
+                departureChannel = alarm != NotificationManager.IMPORTANCE_NONE,
+                fullScreen = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                    nm.canUseFullScreenIntent(),
+                volume = c.getSystemService(AudioManager::class.java).getStreamVolume(AudioManager.STREAM_ALARM),
+                quiet = nm.currentInterruptionFilter !in setOf(NotificationManager.INTERRUPTION_FILTER_ALL,
                     NotificationManager.INTERRUPTION_FILTER_UNKNOWN),
-                importance(Alerts.PREPARATION) != NotificationManager.IMPORTANCE_NONE,
-                alarm >= NotificationManager.IMPORTANCE_HIGH
+                preparation = importance(Alerts.PREPARATION) != NotificationManager.IMPORTANCE_NONE,
+                alarmPopup = alarm >= NotificationManager.IMPORTANCE_HIGH
             )
         }
     }

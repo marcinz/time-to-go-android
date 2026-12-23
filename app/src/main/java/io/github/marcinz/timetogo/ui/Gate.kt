@@ -22,7 +22,7 @@ import androidx.core.net.toUri
 import io.github.marcinz.timetogo.alarm.Alerts
 import io.github.marcinz.timetogo.alarm.Controller
 
-enum class Gate { CALENDAR, ALERTS, ALARMS, FULL_SCREEN, VOLUME, QUIET, PREP, POPUP, APP }
+enum class Gate { CALENDAR, ALERTS, ALARMS, FULL_SCREEN, VOLUME, QUIET, PREP, DEPARTURES, APP }
 
 fun Context.openSetting(gate: Gate) {
     val app = "package:$packageName".toUri()
@@ -36,7 +36,7 @@ fun Context.openSetting(gate: Gate) {
             Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, app) else details
         Gate.VOLUME -> Intent(Settings.ACTION_SOUND_SETTINGS)
         Gate.QUIET -> Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
-        Gate.PREP, Gate.POPUP -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        Gate.PREP, Gate.DEPARTURES -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, if (gate == Gate.PREP) Alerts.PREPARATION else Alerts.DEPARTURES)
         else -> details
@@ -49,8 +49,8 @@ internal fun gateLauncher(): (Gate) -> Unit {
     val c = LocalContext.current
     val pending = remember { mutableStateOf<Gate?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted && pending.value != null) {
-            Toast.makeText(c, "Access is off. You can change it in App info.", Toast.LENGTH_LONG).show()
+        if (!granted && pending.value == Gate.CALENDAR) {
+            Toast.makeText(c, "Calendar access is off. You can allow it later.", Toast.LENGTH_LONG).show()
         }
         pending.value = null
         Controller.refresh(c)

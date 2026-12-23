@@ -57,7 +57,7 @@ internal fun Hero(s: ScreenState, linked: Boolean, now: Long, openAccess: () -> 
 }
 
 private fun nextLabel(t: Ticket?, scheduled: Boolean, linked: Boolean) = when {
-    t != null && !scheduled -> "Alarm paused"
+    t != null && !scheduled -> "Alarm not scheduled"
     t?.test == true && t.phase == Phase.SNOOZED -> "Test snoozed until"
     t?.test == true -> "Test alarm"
     t?.phase == Phase.SNOOZED -> "Snoozed until"

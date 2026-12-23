@@ -1,5 +1,14 @@
 # Verification
 
+## 0.1.4 permission setup
+
+These checks ran on disposable Android 16 and 17 emulators on December 23, 2026. They used fictional events.
+
+- On Android 17, a 0.1.3 debug build showed “Paused” after saving a departure without notification or exact alarm access. An in-place update preserved the choice and displayed the missing step. Denying notifications twice, deferring setup and returning through Android settings all kept the choice. Restoring both permissions scheduled the original time. Blocking only **Time to leave** opened that category directly when prompted.
+- On Android 16, **Finish later** kept an enabled rule. Tapping **Won’t ring** on a matching event resumed setup. Returning from **Alarms & reminders** restored the next departure and the expected system trigger. The warning and event row were also checked in dark mode with 150% text on a narrow screen.
+- All 26 JVM tests passed in both variants. All 11 instrumented tests passed on each emulator with full-screen access both allowed and denied. The new regression test simulates each missing permission separately and checks cancellation and recovery through Android’s alarm manager. Run the suite without a UI inspector connected.
+- Android lint, detekt and the 13 release script tests passed. The optimized APK and bundle had identical DEX code and the same permission set. A local rehearsal with disposable keys updated 0.1.2 in place, kept the tagged alarm and permissions, and verified lock-screen playback and **Stop**.
+
 ## Development build after 0.1.1
 
 The following checks ran on December 21, 2026 (Pacific time). The app targets API 37. The changes were tested on emulators. The signed 0.1.1 build and the physical device results below are separate.

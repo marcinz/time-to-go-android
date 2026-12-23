@@ -97,6 +97,7 @@ fun SettingsPage(s: ScreenState, now: Long, gate: (Gate) -> Unit) {
         s.warning?.let { Advisory(it) { Controller.refresh(c) } }
         AlarmReadiness(s, now, gate)
         CalendarSettings(s, gate)
+        SoundSettings(s, gate)
         TimingSettings(s.prefs)
         SettingsHelp()
         Spacer(Modifier.height(12.dp))
@@ -105,32 +106,54 @@ fun SettingsPage(s: ScreenState, now: Long, gate: (Gate) -> Unit) {
 
 @Composable
 private fun AlarmReadiness(s: ScreenState, now: Long, gate: (Gate) -> Unit) {
-    val c = LocalContext.current
     val a = s.access
-    val test = s.boot.tickets.firstOrNull { it.key == TEST_ID }
     SheetCard {
-        Text("Alarm readiness", style = MaterialTheme.typography.titleLarge)
-        AccessLine("Notifications", a.notifications) { gate(Gate.ALERTS) }
+        Text("Required for alarms", style = MaterialTheme.typography.titleLarge)
+        if (!a.ready) Detail("Alarms won’t ring until these settings are on.")
+        AccessLine("Notifications", a.appNotifications) { gate(Gate.ALERTS) }
+        if (!a.departureChannel) AccessLine("Time to leave", false) { gate(Gate.DEPARTURES) }
         AccessLine("Alarms & reminders", a.exact) { gate(Gate.ALARMS) }
-        AccessLine("Full-screen alarms", a.fullScreen) { gate(Gate.FULL_SCREEN) }
-        if (!a.alarmPopup) AccessLine("Alarm pop-ups", false) { gate(Gate.POPUP) }
-        if (s.prefs.prep > 0 && !a.preparation) AccessLine("Get ready reminders", false) { gate(Gate.PREP) }
-        AccessLine("Alarm volume", a.volume > 0) { gate(Gate.VOLUME) }
-        if (a.quiet) Advisory("A quiet mode is on. Check whether it allows alarms.") { gate(Gate.QUIET) }
-        Button(enabled = a.ready || test != null, onClick = {
-            if (test != null) Controller.cancelTest(c) else Controller.test(c)
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-            Text(if (test != null) "Cancel test" else "Test alarm in 15 seconds")
-        }
-        Detail(when {
-            test == null -> "Uses your phone’s alarm sound and volume. Works without calendar access."
-            !s.scheduled -> "Check alarm access to run a test."
-            test.active -> "Test alarm ringing."
-            test.phase == Phase.SNOOZED -> "Snoozed until " + c.clock(test.wakeAt)
-            else -> "Rings in " + secondsLeft(test.wakeAt, now) +
-                " seconds. Lock your phone to test the alarm screen."
-        })
+        TestAlarmControls(s, now, gate)
     }
+}
+
+@Composable
+private fun SoundSettings(s: ScreenState, gate: (Gate) -> Unit) {
+    val a = s.access
+    SheetCard {
+        Text("Sound and display", style = MaterialTheme.typography.titleLarge)
+        AccessLine("Alarm volume", a.volume > 0) { gate(Gate.VOLUME) }
+        AccessLine("Full-screen alarms", a.fullScreen) { gate(Gate.FULL_SCREEN) }
+        if (a.departureChannel && !a.alarmPopup) AccessLine("Alarm pop-ups", false) { gate(Gate.DEPARTURES) }
+        if (s.prefs.prep > 0 && !a.preparation) AccessLine("Get ready reminders", false) { gate(Gate.PREP) }
+        if (a.quiet) Advisory("A quiet mode is on. Check whether it allows alarms.") { gate(Gate.QUIET) }
+    }
+}
+
+@Composable
+private fun TestAlarmControls(s: ScreenState, now: Long, gate: (Gate) -> Unit) {
+    val c = LocalContext.current
+    val test = s.boot.tickets.firstOrNull { it.key == TEST_ID }
+    val step = s.access.nextStep
+    val button = Modifier.fillMaxWidth().heightIn(min = 50.dp)
+    if (test == null && step != null) {
+        Button(onClick = { gate(step.gate) }, modifier = button) { Text(step.action) }
+        Detail(step.explanation)
+        return
+    }
+    Button(onClick = {
+        if (test != null) Controller.cancelTest(c) else Controller.test(c)
+    }, modifier = button) {
+        Text(if (test != null) "Cancel test" else "Test alarm in 15 seconds")
+    }
+    Detail(when {
+        test == null -> "Uses your phone’s alarm sound and volume. Works without calendar access."
+        !s.scheduled -> "Check alarm access to run a test."
+        test.active -> "Test alarm ringing."
+        test.phase == Phase.SNOOZED -> "Snoozed until " + c.clock(test.wakeAt)
+        else -> "Rings in " + secondsLeft(test.wakeAt, now) +
+            " seconds. Lock your phone to test the alarm screen."
+    })
 }
 
 @Composable

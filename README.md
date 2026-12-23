@@ -77,10 +77,14 @@ Compare the certificate SHA-256 digest with the fingerprint above. The [attestat
 
 ## Set up
 
-1. Open **Settings** in Time to Go. Allow notifications and **Alarms & reminders**. Check **Full-screen alarms** and **Alarm volume**. A quiet mode or a muted alarm volume can silence playback.
+1. Open **Settings** in Time to Go. Allow **Notifications** and **Alarms & reminders**. If the **Time to leave** notification category is off, turn it on too.
 2. Tap **Test alarm in 15 seconds**. Lock the phone and check that the sound and controls work. You can do this before allowing calendar access.
 3. Allow read-only calendar access and enable the calendars you want. Keep your normal calendar reminders enabled.
 4. On **Schedule**, select a date and enter the number of minutes before the event. For a recurring event you can choose **This date** or **Entire series**. Check the time and source on the schedule. **Alarms only** filters the list.
+
+**Seeing “Won’t ring” or “Paused”?** Your choice is saved. In 0.1.4, tap **Won’t ring** and follow the prompts. On older versions, use step 1. Return to **Schedule** and check the next departure time. You don’t need to set the alarm again.
+
+**Full-screen alarms** controls whether the alarm can take over the lock screen. Check **Alarm volume** and quiet modes if you can’t hear it.
 
 An event at 12:30 PM with a 30-minute lead rings at noon. An optional **Get ready** notification 10 minutes earlier appears at 11:50 AM. Dismissing that reminder leaves the noon alarm in place. No travel time or live traffic is calculated.
 

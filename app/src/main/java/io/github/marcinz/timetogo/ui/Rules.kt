@@ -53,8 +53,9 @@ private const val MAX_PHRASE_LENGTH = 120
 private const val PREVIEW_LIMIT = 5
 
 @Composable
-fun RulesPage(s: ScreenState, settings: () -> Unit) {
+fun RulesPage(s: ScreenState, gate: (Gate) -> Unit, settings: () -> Unit) {
     val c = LocalContext.current
+    val finishSetup = rememberFinishSetup(s.access, gate)
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
     val calendars = s.calendars.filter { it.key in s.prefs.selected }
     val now = System.currentTimeMillis()
@@ -71,6 +72,7 @@ fun RulesPage(s: ScreenState, settings: () -> Unit) {
                 Button(onClick = settings) { Text("Open settings") }
             }
         } else {
+            AlarmSetupCard(s.access, gate)
             Button(onClick = { editId = "new" }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                 Icon(Icons.Rounded.Add, null)
                 Spacer(Modifier.width(8.dp))
@@ -90,6 +92,7 @@ fun RulesPage(s: ScreenState, settings: () -> Unit) {
                         Controller.edit(c) { p ->
                             p.copy(rules = p.rules.map { if (it.id == rule.id) it.copy(enabled = on) else it })
                         }
+                        if (on) finishSetup()
                     }
                     val source = calendars.filter { it.key in rule.calendars }.joinToString { it.name }
                     Detail(source.ifBlank { "No selected calendars" })
@@ -105,12 +108,13 @@ fun RulesPage(s: ScreenState, settings: () -> Unit) {
         Detail("Phone choices take priority over calendar tags. Both take priority over rules.")
     }
     editId?.let { id ->
-        RuleEditor(s, s.prefs.rules.firstOrNull { it.id == id }, calendars) { editId = null }
+        RuleEditor(s, s.prefs.rules.firstOrNull { it.id == id }, calendars, finishSetup) { editId = null }
     }
 }
 
 @Composable
-private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<CalendarRef>, close: () -> Unit) {
+private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<CalendarRef>,
+                       finishSetup: () -> Unit, close: () -> Unit) {
     val c = LocalContext.current
     val id = rememberSaveable { existing?.id ?: UUID.randomUUID().toString() }
     var phrase by rememberSaveable { mutableStateOf(existing?.phrase.orEmpty()) }
@@ -119,6 +123,7 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
     var chosen by rememberSaveable { mutableStateOf((existing?.calendars ?: s.prefs.selected).toList()) }
     val rule = Rule(id, phrase.trim(), field, chosen.toSet(), minutes.validLead() ?: -1)
     val valid = rule.validFor(s.prefs.selected)
+    val paused = existing?.enabled == false
     Editor(if (existing == null) "Add rule" else "Edit rule", close) {
         Label("Match a phrase in")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -131,15 +136,16 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
             placeholder = { Text("Guitar class") })
         CalendarPicker(calendars, chosen) { chosen = it }
         MinuteEditor(minutes) { minutes = it }
-        if (valid) RulePreview(s, rule, existing?.enabled == false)
-        Button(enabled = valid, onClick = {
+        if (valid) RulePreview(s, rule, paused)
+        SaveAlarmButton("Save rule", valid, !paused && !s.access.ready) {
             Controller.edit(c) { p ->
-                val updated = rule.copy(enabled = existing?.enabled ?: true)
+                val updated = rule.copy(enabled = !paused)
                 p.copy(rules = if (existing == null) p.rules + updated
                     else p.rules.map { if (it.id == id) updated else it })
             }
             close()
-        }, modifier = Modifier.fillMaxWidth()) { Text("Save rule") }
+            if (!paused) finishSetup()
+        }
         if (existing != null) RemoveRule(id, close)
     }
 }
@@ -182,6 +188,7 @@ private fun RulePreview(s: ScreenState, rule: Rule, paused: Boolean) {
         Text(e.title)
         val time = when {
             at == null -> "Off"
+            at <= now && !s.access.ready -> "Departure time has passed"
             at <= now -> "Rings now"
             else -> dayLabel(at) + " · " + c.clock(at)
         }
