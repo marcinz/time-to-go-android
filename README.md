@@ -29,7 +29,9 @@ I’m sharing the source in case your calendar also thinks a polite little notif
   <img src="docs/departure.png" width="270" alt="Set a 30-minute alarm for one date or the entire series, or skip this date.">
 </p>
 
-*Screenshots use fictional events on an Android emulator.*
+[Watch the 30-second alarm demo](https://raw.githubusercontent.com/marcinz/time-to-go-android/main/docs/alarm-demo.mp4) (MP4 with sound). See how to set an alarm for an airport shuttle, return to the home screen and stop the alarm when it rings.
+
+*The screenshots and video use fictional events on an Android emulator.*
 
 ## Install or update
 
