@@ -1,5 +1,15 @@
 # Verification
 
+## 0.1.5 spoken announcements
+
+These checks ran on disposable Android 16 and 17 emulators on December 28, 2026. They used fictional events and no personal accounts.
+
+- An Android 16 debug update from 0.1.4 kept the selected calendar, a rule, a series choice and all five scheduled tickets. Speech stayed off. A second check used the optimized APK and the previous public APK, both re-signed with a disposable test key. The tagged alarm, permissions, lock-screen playback and **Stop** survived the upgrade.
+- In airplane mode with Wi-Fi off, the Android 16 Google speech engine completed the preview and spoke a rule’s custom reminder on the lock screen. Android started the ringtone first, reduced that player by about 15 dB during speech and restored it. The two speech tracks started 29.96 seconds apart. A separate calendar tag beat the rule and selected the default name and time. **Snooze** stopped both players mid-announcement.
+- Android 17 had no speech service. Preview explained that an offline voice was unavailable. With speech enabled the test alarm still played and stopped normally. The voice selection checks reject network-only voices and ones requiring installation.
+- The settings, date, series and rule choices survived reopening. Neither the spoken text nor speech preferences appeared in the device-protected alarm file. The APK and bundle have matching code and the same permissions as 0.1.4.
+- All 42 JVM tests passed for each build variant. All 15 instrumented tests passed on both Android versions. Android lint and detekt reported no issues. The audio checks used Android playback state and mixer levels. They do not establish how the mix sounds on a physical phone, Bluetooth device or watch.
+
 ## 0.1.4 permission setup
 
 These checks ran on disposable Android 16 and 17 emulators on December 23, 2026. They used fictional events.
@@ -57,6 +67,14 @@ tools/verify-emulator.sh emulator-5554
 ```
 
 Replace the example serial with the one printed by `adb devices` for that emulator. The script refuses physical devices. It installs debug packages, grants test permissions and runs the suite. Sound and vibration may start during the test.
+
+For strict speech checks, put the emulator in airplane mode with Wi-Fi off and run the speech tests after installation. Use `SPOKEN` for an emulator with a working offline voice or `NO_VOICE` for one without a speech service.
+
+```sh
+adb -s emulator-5554 shell am instrument -w -e expectSpeech SPOKEN \
+    -e class io.github.marcinz.timetogo.SpokenAlarmTest \
+    io.github.marcinz.timetogo.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
 
 For timing tests, use the signed release. Tap **Test alarm**, note the system's registered trigger, leave the app, then lock the screen. Check the actual alarm audio start, status and number of starts. Stop playback, check silence and verify the next scheduled event again. Use a disposable emulator for network, permission and reboot cases.
 

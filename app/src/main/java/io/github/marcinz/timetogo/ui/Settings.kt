@@ -123,6 +123,7 @@ private fun SoundSettings(s: ScreenState, gate: (Gate) -> Unit) {
     SheetCard {
         Text("Sound and display", style = MaterialTheme.typography.titleLarge)
         AccessLine("Alarm volume", a.volume > 0) { gate(Gate.VOLUME) }
+        SpeechSettingsRow(s.prefs.speech)
         AccessLine("Full-screen alarms", a.fullScreen) { gate(Gate.FULL_SCREEN) }
         if (a.departureChannel && !a.alarmPopup) AccessLine("Alarm pop-ups", false) { gate(Gate.DEPARTURES) }
         if (s.prefs.prep > 0 && !a.preparation) AccessLine("Get ready reminders", false) { gate(Gate.PREP) }

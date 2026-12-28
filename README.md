@@ -84,7 +84,7 @@ Compare the certificate SHA-256 digest with the fingerprint above. The [attestat
 3. Allow read-only calendar access and enable the calendars you want. Keep your normal calendar reminders enabled.
 4. On **Schedule**, select a date and enter the number of minutes before the event. For a recurring event you can choose **This date** or **Entire series**. Check the time and source on the schedule. **Alarms only** filters the list.
 
-**Seeing “Won’t ring” or “Paused”?** Your choice is saved. In 0.1.4, tap **Won’t ring** and follow the prompts. On older versions, use step 1. Return to **Schedule** and check the next departure time. You don’t need to set the alarm again.
+**Seeing “Won’t ring” or “Paused”?** Your choice is saved. In 0.1.4 or later, tap **Won’t ring** and follow the prompts. On older versions, use step 1. Return to **Schedule** and check the next departure time. You don’t need to set the alarm again.
 
 **Full-screen alarms** controls whether the alarm can take over the lock screen. Check **Alarm volume** and quiet modes if you can’t hear it.
 
@@ -112,6 +112,16 @@ The phone uses the system alarm sound and alarm volume. In **Settings**, choose 
 
 Allow Time to Go notifications in the Pixel Watch app. Expand the watch notification to use **Snooze** or **Stop**. A brief vibration is expected. The watch has no separate schedule, repeating ring or required app. The phone handles the alarm even if the watch disconnects. Google Clock's [alarm sync](https://support.google.com/googlepixelwatch/answer/16765734?hl=en) is a separate feature. See [Wear OS notification behavior](https://developer.android.com/training/wearables/notifications).
 
+### Spoken announcements (0.1.5 and later)
+
+Speech is off by default. In **Settings → Sound and display → Spoken announcements**, turn on **Speak when alarms ring**. Choose **Generic** for “It’s time to leave,” **Event name**, **Name and time** for the event’s start time, or **Custom message** for your own words. **Preview voice** uses the phone’s alarm volume. Tap **Save**.
+
+To speak only for guitar class, choose **Ring only** as the default. Edit the class rule or series, tap **Announcement → Custom message**, and enter “Bring the guitar!” Tap **Done**, then save the rule or alarm. Would you say it in a crowded elevator? Your phone will, even while locked.
+
+The choice that sets the alarm time also sets the announcement. **Use default** follows your speech settings. Calendar tags only set the time. The phone starts ringing first and softens the ring while speaking. Speech plays once unless you choose **Repeat every 30 seconds**. **Snooze** and **Stop** also end the current announcement. The advance reminder never speaks.
+
+Time to Go requests an installed offline voice from Android’s speech engine. If you don’t have one, check the text-to-speech settings on your phone. The alarm can still ring without speech, including before the first unlock after a restart.
+
 ## Calendar changes
 
 Time to Go reads the next 45 days of timed events. It refreshes on opening, when Android reports calendar changes, periodically, and before a scheduled alert. **Refresh** checks the phone's calendar. A remote edit must reach the phone first. When in doubt, sync your calendar app before refreshing here.
@@ -132,7 +142,7 @@ Read the [Time to Go privacy policy](app/src/main/res/raw/privacy.md) here or of
 
 The app requests no internet, location, contacts or calendar-write permission. There are no ad or analytics SDKs. Event titles and locations are used in memory and can appear in private notifications according to your device settings. The lock-screen public notification is generic. The operating system can forward notifications to connected devices.
 
-Rules, preferences and selected identifiers are in local storage excluded from backup. Before first unlock, only opaque alarm identifiers, timing, delivery status, snooze interval and vibration preference are available. Uninstalling or clearing app data removes choices. To keep them, install a newer APK with the same application ID and signer over the current installation.
+Rules, preferences, custom messages and selected identifiers are in local storage excluded from backup. When you preview or enable speech, your phone’s text-to-speech engine receives the words to speak. Before first unlock, only opaque alarm identifiers, timing, delivery status, snooze interval and vibration preference are available. Uninstalling or clearing app data removes choices. To keep them, install a newer APK with the same application ID and signer over the current installation.
 
 ## Build and test
 

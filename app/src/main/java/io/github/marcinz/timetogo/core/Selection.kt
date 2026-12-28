@@ -43,7 +43,8 @@ data class Rule(
     val field: Field,
     val calendars: Set<String>,
     val lead: Int,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val announcement: Announcement? = null
 ) {
     fun matches(event: Occurrence): Boolean {
         val configured = enabled && phrase.isNotBlank() && lead in 0..MAX_LEAD
@@ -70,16 +71,20 @@ data class Preferences(
     val prep: Int = 0,
     val snooze: Int = 5,
     val vibrate: Boolean = true,
-    val hints: Map<String, ChoiceHint> = emptyMap()
+    val hints: Map<String, ChoiceHint> = emptyMap(),
+    val speech: SpeechSettings = SpeechSettings(),
+    val announcements: Map<String, Announcement> = emptyMap()
 ) {
-    fun setChoice(key: String, lead: Int?): Preferences {
+    fun setChoice(key: String, lead: Int?, announcement: Announcement? = announcements[key]): Preferences {
         require(lead == null || lead in SKIP..MAX_LEAD)
         return copy(choices = if (lead == null) choices - key else choices + (key to lead),
-            hints = if (lead == null) hints - key else hints)
+            hints = if (lead == null) hints - key else hints,
+            announcements = if (lead == null || lead == SKIP || announcement == null) announcements - key
+                else announcements + (key to announcement))
     }
 
     fun trackChoices(rows: List<Row>, now: Long): Preferences {
-        if (choices.isEmpty()) return if (hints.isEmpty()) this else copy(hints = emptyMap())
+        if (choices.isEmpty()) return copy(hints = emptyMap(), announcements = emptyMap())
         val seen = mutableMapOf<String, ChoiceHint>()
         for ((event) in rows) {
             if (event.key in choices) seen[event.key] = ChoiceHint(event.calendar, event.start, false)
@@ -90,7 +95,7 @@ data class Preferences(
         val latest = hints.filterKeys { it in choices } + seen
         // Discard old single-date choices after a grace period for late sync.
         val past = latest.filterValues { !it.series && it.start < now - CHOICE_RETENTION }.keys
-        return copy(choices = choices - past, hints = latest - past)
+        return copy(choices = choices - past, hints = latest - past, announcements = announcements - past)
     }
 
     fun unmatched(rows: List<Row>, now: Long): List<ChoiceHint> {
@@ -112,7 +117,8 @@ data class Selection(
     val lead: Int?,
     val origin: Origin,
     val reason: String,
-    val tagWarning: String? = null
+    val tagWarning: String? = null,
+    val announcement: Announcement? = null
 ) {
     val skipped get() = lead == SKIP
     val enabled get() = lead != null && lead >= 0
@@ -154,8 +160,8 @@ object Selector {
         val date = p.choices[e.key]
         val series = e.series?.let { p.choices[it] }
         return when {
-            date != null -> manual(date, false, tag.warning)
-            series != null -> manual(series, true, tag.warning)
+            date != null -> manual(date, false, tag.warning).copy(announcement = p.announcements[e.key])
+            series != null -> manual(series, true, tag.warning).copy(announcement = p.announcements[e.series])
             tag.minutes != null -> Selection(tag.minutes, Origin.TAG, "Calendar tag #alarm" + tag.minutes)
             else -> fromRules(e, p.rules, tag.warning)
         }
@@ -164,7 +170,7 @@ object Selector {
     private fun fromRules(event: Occurrence, rules: List<Rule>, warning: String?): Selection {
         val winner = rules.filter { it.matches(event) }.maxByOrNull { it.lead }
         return if (winner == null) Selection(null, Origin.NONE, "Off", warning)
-        else Selection(winner.lead, Origin.RULE, "Rule · " + winner.phrase, warning)
+        else Selection(winner.lead, Origin.RULE, "Rule · " + winner.phrase, warning, winner.announcement)
     }
 }
 

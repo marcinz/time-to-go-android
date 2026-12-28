@@ -98,7 +98,8 @@ private fun NextAlarm(s: ScreenState, t: Ticket, now: Long, edit: (Ticket) -> Un
     }
     Text(description, style = MaterialTheme.typography.titleMedium, maxLines = 2,
         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 60.dp))
-    if (slot != null) Text(slot.selection.reason + " · " + leadText(slot.selection.lead ?: 0),
+    if (slot != null) Text(slot.selection.reason + " · " + leadText(slot.selection.lead ?: 0) +
+        slot.selection.speechSummary(s.prefs.speech),
         color = Mint, style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(end = 78.dp, top = 4.dp))
     t.nextPrep(now)?.let { Text("Get ready at " + c.clock(it), color = Mint,

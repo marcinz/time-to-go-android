@@ -30,6 +30,13 @@ class RingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val published = mutableSetOf<String>()
     private var ringtone: Ringtone? = null
+    private val speech by lazy { OfflineSpeech(this) }
+    private val announcements = RingAnnouncements(scope, { words ->
+        speech.speak(words) { speaking ->
+            // Adjust this ringtone only. Never change the phone's alarm volume.
+            runCatching { ringtone?.volume = if (speaking) SOFT_RING else 1f }
+        }
+    })
     private var vibrating = false
     private var focusHeld = false
     private var collecting = false
@@ -69,6 +76,7 @@ class RingService : Service() {
                 Controller.state.collectLatest { s ->
                     val active = s.active
                     if (active.isEmpty()) {
+                        announcements.update(emptyList())
                         stopPlayback()
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
@@ -84,6 +92,7 @@ class RingService : Service() {
                         }
                     }
                     play(s.boot.vibrate)
+                    announcements.update(s.spokenAlarms { spokenStart(it) })
                 }
             }
         }
@@ -142,6 +151,7 @@ class RingService : Service() {
 
     companion object {
         private const val RELEASE_MARGIN_MS = 5_000L
+        private const val SOFT_RING = 0.18f
         private const val START_TIMEOUT_MS = 5_000L
         private const val PULSE_MS = 480L
         private const val PAUSE_MS = 220L

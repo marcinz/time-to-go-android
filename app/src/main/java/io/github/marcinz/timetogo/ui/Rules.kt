@@ -96,6 +96,7 @@ fun RulesPage(s: ScreenState, gate: (Gate) -> Unit, settings: () -> Unit) {
                     }
                     val source = calendars.filter { it.key in rule.calendars }.joinToString { it.name }
                     Detail(source.ifBlank { "No selected calendars" })
+                    if (s.prefs.speech.enabled) rule.announcement?.let { Detail("Announcement · " + it.mode.label) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val n = s.rows.count { it.event.start > now && rule.matches(it.event) }
                         Text(if (rule.enabled) "$n upcoming " + (if (n == 1) "match" else "matches") else "Paused",
@@ -121,7 +122,9 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
     var field by rememberSaveable { mutableStateOf(existing?.field ?: Field.TITLE) }
     var minutes by rememberSaveable { mutableStateOf((existing?.lead ?: s.prefs.defaultLead).toString()) }
     var chosen by rememberSaveable { mutableStateOf((existing?.calendars ?: s.prefs.selected).toList()) }
-    val rule = Rule(id, phrase.trim(), field, chosen.toSet(), minutes.validLead() ?: -1)
+    var announcement by rememberAnnouncement(id, existing?.announcement)
+    val rule = Rule(id, phrase.trim(), field, chosen.toSet(), minutes.validLead() ?: -1,
+        announcement = announcement)
     val valid = rule.validFor(s.prefs.selected)
     val paused = existing?.enabled == false
     Editor(if (existing == null) "Add rule" else "Edit rule", close) {
@@ -136,6 +139,7 @@ private fun RuleEditor(s: ScreenState, existing: Rule?, calendars: List<Calendar
             placeholder = { Text("Guitar class") })
         CalendarPicker(calendars, chosen) { chosen = it }
         MinuteEditor(minutes) { minutes = it }
+        AnnouncementField(s.prefs.speech, announcement, null, minutes.validLead()) { announcement = it }
         if (valid) RulePreview(s, rule, paused)
         SaveAlarmButton("Save rule", valid, !paused && !s.access.ready) {
             Controller.edit(c) { p ->
@@ -177,7 +181,9 @@ private fun RulePreview(s: ScreenState, rule: Rule, paused: Boolean) {
     val c = LocalContext.current
     val now = System.currentTimeMillis()
     val matches = s.rows.filter { it.event.start > now && rule.matches(it.event) }
-    val preview = s.prefs.copy(rules = s.prefs.rules.filterNot { it.id == rule.id } + rule)
+    val rules = s.prefs.rules
+    val preview = s.prefs.copy(rules = if (rules.any { it.id == rule.id })
+        rules.map { if (it.id == rule.id) rule else it } else rules + rule)
     HorizontalDivider()
     Label(if (matches.size == 1) "Preview · 1 match" else "Preview · " + matches.size + " matches")
     if (matches.isEmpty()) Detail("No upcoming matches yet. The rule will still apply to new events.")
@@ -192,7 +198,7 @@ private fun RulePreview(s: ScreenState, rule: Rule, paused: Boolean) {
             at <= now -> "Rings now"
             else -> dayLabel(at) + " · " + c.clock(at)
         }
-        Detail(time + " · " + actual.reason)
+        Detail(time + " · " + actual.reason + actual.speechSummary(preview.speech))
     }
     if (matches.size > PREVIEW_LIMIT) Detail("And " + (matches.size - PREVIEW_LIMIT) + " more")
     if (paused) Detail("Preview assumes the rule is on. Saving keeps it paused.")

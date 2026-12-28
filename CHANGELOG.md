@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.5 · version code 6 · closed Alpha candidate
+
+- Optional spoken announcements are off by default. In Settings → Sound and display, preview a general reminder, an event name with or without its start time, or your own message.
+- Choose what to say for one date, a series or a rule. The alarm rings first, softens during speech and can repeat the message every 30 seconds.
+- Uses an installed offline voice. Without one, the alarm still rings. No new permissions.
+
 ## 0.1.4 · version code 5 · closed Alpha
 
 - If an alarm can’t ring because a permission is off, the schedule now shows what to turn on. Tap “Won’t ring” on an event to finish setup.

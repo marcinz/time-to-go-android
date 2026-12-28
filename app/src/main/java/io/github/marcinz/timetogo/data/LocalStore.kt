@@ -5,11 +5,15 @@ package io.github.marcinz.timetogo.data
 
 import android.content.Context
 import android.util.AtomicFile
+import io.github.marcinz.timetogo.core.Announcement
 import io.github.marcinz.timetogo.core.ChoiceHint
 import io.github.marcinz.timetogo.core.Field
+import io.github.marcinz.timetogo.core.MAX_SPOKEN_CHARS
 import io.github.marcinz.timetogo.core.Phase
 import io.github.marcinz.timetogo.core.Preferences
 import io.github.marcinz.timetogo.core.Rule
+import io.github.marcinz.timetogo.core.SpeechMode
+import io.github.marcinz.timetogo.core.SpeechSettings
 import io.github.marcinz.timetogo.core.Ticket
 import java.io.File
 import org.json.JSONArray
@@ -24,6 +28,34 @@ data class BootState(
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 private fun JSONArray.strings() = (0 until length()).map { getString(it) }.toSet()
+
+private fun Announcement.json() = JSONObject().apply {
+    put("mode", mode.name)
+    if (mode == SpeechMode.CUSTOM) put("message", message.take(MAX_SPOKEN_CHARS))
+}
+
+private fun JSONObject.announcement(): Announcement {
+    val mode = SpeechMode.entries.find { it.name == optString("mode") } ?: SpeechMode.SILENT
+    return if (mode == SpeechMode.CUSTOM) Announcement(mode, optString("message", "").take(MAX_SPOKEN_CHARS))
+        else Announcement(mode)
+}
+
+// Only settings.json can contain speech preferences. Device-protected alarms.json must stay text-free.
+private fun JSONObject.speechSettings(): SpeechSettings {
+    val speech = optJSONObject("speech") ?: return SpeechSettings()
+    val default = speech.optJSONObject("default")?.announcement()
+    return if (default == null) SpeechSettings()
+        else SpeechSettings(speech.optBoolean("enabled"), default, speech.optBoolean("repeat"))
+}
+
+private fun JSONObject.overrides(choices: JSONObject): Map<String, Announcement> {
+    val saved = optJSONObject("announcements") ?: return emptyMap()
+    return buildMap {
+        for (id in saved.keys()) {
+            if (choices.optInt(id, -1) >= 0) saved.optJSONObject(id)?.let { put(id, it.announcement()) }
+        }
+    }
+}
 
 // Access is serialized on the alarm worker. Retain the previous file if a write is interrupted.
 private fun AtomicFile.read(): JSONObject? =
@@ -54,12 +86,14 @@ class LocalStore(private val context: Context) {
             choices.keys().asSequence().associateWith { choices.getInt(it) },
             o.getJSONArray("rules").objects().map {
                 Rule(it.getString("id"), it.getString("phrase"), Field.valueOf(it.getString("field")),
-                    it.getJSONArray("calendars").strings(), it.getInt("lead"), it.getBoolean("enabled"))
+                    it.getJSONArray("calendars").strings(), it.getInt("lead"), it.getBoolean("enabled"),
+                    it.optJSONObject("announcement")?.announcement())
             },
             o.getInt("lead"), o.getInt("prep"), o.getInt("snooze"), o.getBoolean("vibrate"),
             o.optJSONArray("hints")?.objects()?.associate {
                 it.getString("id") to ChoiceHint(it.getString("calendar"), it.getLong("start"), it.getBoolean("series"))
-            }.orEmpty()
+            }.orEmpty(),
+            o.speechSettings(), o.overrides(choices)
         )
     }
 
@@ -68,6 +102,14 @@ class LocalStore(private val context: Context) {
             put("selected", JSONArray(p.selected))
             put("tags", JSONArray(p.privateTags))
             put("choices", JSONObject(p.choices))
+            put("speech", JSONObject().apply {
+                put("enabled", p.speech.enabled)
+                put("default", p.speech.default.json())
+                put("repeat", p.speech.repeat)
+            })
+            put("announcements", JSONObject().apply {
+                p.announcements.forEach { (id, value) -> put(id, value.json()) }
+            })
             put("hints", JSONArray(p.hints.map { (id, hint) ->
                 JSONObject().apply {
                     put("id", id)
@@ -84,6 +126,7 @@ class LocalStore(private val context: Context) {
                     put("calendars", JSONArray(r.calendars))
                     put("lead", r.lead)
                     put("enabled", r.enabled)
+                    put("announcement", r.announcement?.json())
                 }
             }))
             put("lead", p.defaultLead)
