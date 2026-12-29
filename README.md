@@ -6,11 +6,11 @@ A departure alarm for selected events on Android 10 or newer. The phone rings at
 
 <p>
   <a href="https://github.com/marcinz/time-to-go-android/releases"><img src="docs/download-apk.svg" align="middle" height="44" alt="Download APK from GitHub Releases"></a>
-  <a href="https://play.google.com/store/apps/details?id=io.github.marcinz.timetogo"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" align="middle" height="66" alt="Get it on Google Play"></a>
+  <a href="#google-play-closed-test"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" align="middle" height="66" alt="Get it on Google Play — signup and installation steps"></a>
   <a href="#google-play-closed-test"><img src="docs/join-alpha.svg" align="middle" height="44" alt="Join the alpha test — Volunteer on Google Play"></a>
 </p>
 
-If Google Play shows **Install** or **Update**, tap it. If the listing is unavailable, you can [install the APK](#github-apk) without signing up. **Joining the alpha test is optional.**
+To install from **Google Play**, [join the closed test first](#google-play-closed-test). You can also [install the GitHub APK](#github-apk) without signing up.
 
 [Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.5](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.5/Time-to-Go-0.1.5.apk)
 
@@ -37,13 +37,15 @@ I’m sharing the source in case your calendar also thinks a polite little notif
 
 ### Google Play closed test
 
-**Testing is voluntary.** Already installed Time to Go? You can still volunteer. The test page in step 2 tells you whether you’re enrolled. Use the **same Google account** for the group, the test page and the Play Store.
+Anyone can volunteer. Use the **same Google account** for all three steps. If you’re already a tester, skip to step 3.
 
-1. Open [Time to Go Android Testers](https://groups.google.com/g/time-to-go-android-testers) and choose **Join group**. Already a member? Go straight to step 2.
-2. Open the [Google Play test page](https://play.google.com/apps/testing/io.github.marcinz.timetogo). If it already says you’re a tester, you’re all set. Otherwise, tap **Become a tester** and check for confirmation.
+1. Open [Time to Go Android Testers](https://groups.google.com/g/time-to-go-android-testers) and choose **Join group**. Already a member? Continue to step 2.
+2. On the [Google Play test page](https://play.google.com/apps/testing/io.github.marcinz.timetogo), tap **Become a tester** if prompted. Check that the page confirms you’re enrolled, even if you already have the app.
 3. Open [Time to Go in the Play Store](https://play.google.com/store/apps/details?id=io.github.marcinz.timetogo) and tap **Install**, **Update** or **Open**. There’s no need to reinstall.
 
-**Can’t open the group?** Send a blank email to <time-to-go-android-testers+subscribe@googlegroups.com> from your Play account and follow Google’s confirmation instructions. Then return to step 2. If Play says “App not available,” tap your profile picture and check that you’re using the account that joined the group.
+**“Item not found” or “App not available”?** Google Play can hide the listing until you join the test. If someone sent you a store link, start at step 1. If you’ve already joined, tap your profile picture in the Play Store, select the account you used for steps 1 and 2, then reopen the link in step 3.
+
+**Can’t open the group?** Send a blank email to <time-to-go-android-testers+subscribe@googlegroups.com> from your Play account and follow Google’s confirmation instructions. Then return to step 2.
 
 If you can, stay enrolled for at least 14 days and try something you’d actually use. **Settings → Test alarm in 15 seconds** is a good place to start. Feedback is optional. Even “I tried Snooze and it worked” helps. You can leave private feedback on Google Play. Please leave out personal calendar details.
 
