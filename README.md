@@ -12,7 +12,7 @@ A departure alarm for selected events on Android 10 or newer. The phone rings at
 
 If Google Play shows **Install** or **Update**, tap it. If the listing is unavailable, you can [install the APK](#github-apk) without signing up. **Joining the alpha test is optional.**
 
-[Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.4](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.4/Time-to-Go-0.1.4.apk)
+[Install or update](#install-or-update) · [Verify a download](#verify-a-download) · [Direct APK download for 0.1.5](https://github.com/marcinz/time-to-go-android/releases/download/v0.1.5/Time-to-Go-0.1.5.apk)
 
 ## Why I built this
 
@@ -63,10 +63,10 @@ Time to Go never checks for updates itself. Check [GitHub Releases](https://gith
 
 ### Verify a download
 
-For a GitHub Actions build, download the APK and `SHA256SUMS` into one directory. On Linux, use Android Build Tools and the [GitHub CLI](https://cli.github.com/) to check the file, the Android signer and the GitHub build record. Replace `0.1.4` with the release version.
+For a GitHub Actions build, download the APK and `SHA256SUMS` into one directory. On Linux, use Android Build Tools and the [GitHub CLI](https://cli.github.com/) to check the file, the Android signer and the GitHub build record. Replace `0.1.5` with the release version.
 
 ```sh
-version=0.1.4
+version=0.1.5
 apk="Time-to-Go-$version.apk"
 sha256sum --check SHA256SUMS
 apksigner verify --verbose --print-certs "$apk"
